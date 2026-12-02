@@ -29,11 +29,12 @@ class Stop {
 
 /// Stops within 150 m of each other, grouped and ranked by time lost.
 class Chokepoint {
-  Chokepoint(this.point, this.seconds, this.times);
+  Chokepoint(this.point, this.seconds, this.times, {List<Stop>? stops}) : stops = stops ?? const [];
 
   final LatLng point;
   double seconds;
   final List<DateTime> times;
+  final List<Stop> stops;
 
   int get count => times.length;
 
@@ -87,16 +88,21 @@ class RideAnalysis {
     required this.excluded,
     required this.bands,
     required this.chokepoints,
+    List<Chokepoint>? allChokepoints,
     required this.crawls,
     required this.histogram,
-  });
+  }) : _allChokepoints = allChokepoints;
 
   /// Oldest first.
   final List<RideStats> rides;
   final List<ExcludedRide> excluded;
   final List<TimeBand> bands;
   final List<Chokepoint> chokepoints;
+  final List<Chokepoint>? _allChokepoints;
   final List<Stop> crawls;
+
+  /// Every chokepoint found across all kept rides, ranked by time lost.
+  List<Chokepoint> get allChokepoints => _allChokepoints ?? chokepoints;
 
   /// Seconds spent in each 10 km/h band, 0 to 110+.
   final List<double> histogram;
@@ -245,8 +251,9 @@ RideAnalysis analyseRides(List<Ride> rides, List<RoutePoint> Function(String id)
     if (near != null) {
       near.seconds += stop.seconds;
       near.times.add(stop.at);
+      near.stops.add(stop);
     } else {
-      spots.add(Chokepoint(stop.point, stop.seconds, [stop.at]));
+      spots.add(Chokepoint(stop.point, stop.seconds, [stop.at], stops: [stop]));
     }
   }
   spots.sort((a, b) => b.seconds.compareTo(a.seconds));
@@ -266,7 +273,75 @@ RideAnalysis analyseRides(List<Ride> rides, List<RoutePoint> Function(String id)
     excluded: excluded,
     bands: bands,
     chokepoints: spots.take(5).toList(),
+    allChokepoints: List.unmodifiable(spots),
     crawls: crawls.take(3).toList(),
     histogram: histogram,
   );
+}
+
+/// Time-of-day windows matching the speed bands in [analyseRides].
+enum ChokepointTimeFilter {
+  all('All', null, null),
+  lateNight('Late night', 0, 6),
+  morning('Morning', 6, 10),
+  midday('Midday', 10, 16),
+  evening('Evening', 16, 20),
+  night('Night', 20, 24);
+
+  const ChokepointTimeFilter(this.label, this.startHour, this.endHour);
+
+  final String label;
+  final int? startHour;
+  final int? endHour;
+}
+
+/// True when [time] falls in `[startHour, endHour)` (supports overnight wrap when `startHour >= endHour`).
+bool matchesHourRange(DateTime time, {int? startHour, int? endHour}) {
+  if (startHour == null || endHour == null) return true;
+  final hour = time.hour;
+  if (startHour < endHour) return hour >= startHour && hour < endHour;
+  return hour >= startHour || hour < endHour;
+}
+
+/// Filters [chokepoints] by stop timestamps in `[startHour, endHour)` and recomputes
+/// time lost for the matching stops, preserving place names and ranking by seconds lost.
+List<Chokepoint> filterChokepoints(List<Chokepoint> chokepoints, {int? startHour, int? endHour}) {
+  if (startHour == null || endHour == null) {
+    return List<Chokepoint>.from(chokepoints)..sort((a, b) => b.seconds.compareTo(a.seconds));
+  }
+  final filtered = <Chokepoint>[];
+  for (final spot in chokepoints) {
+    if (spot.stops.isNotEmpty) {
+      final matchingStops = [
+        for (final stop in spot.stops)
+          if (matchesHourRange(stop.at, startHour: startHour, endHour: endHour)) stop,
+      ];
+      if (matchingStops.isEmpty) continue;
+      final seconds = matchingStops.fold<double>(0, (sum, s) => sum + s.seconds);
+      final times = [for (final s in matchingStops) s.at];
+      filtered.add(Chokepoint(spot.point, seconds, times, stops: matchingStops)..name = spot.name);
+      continue;
+    }
+
+    final matchingTimes = [
+      for (final at in spot.times)
+        if (matchesHourRange(at, startHour: startHour, endHour: endHour)) at,
+    ];
+    if (matchingTimes.isEmpty) continue;
+    final ratio = spot.times.isEmpty ? 0.0 : matchingTimes.length / spot.times.length;
+    filtered.add(Chokepoint(spot.point, spot.seconds * ratio, matchingTimes)..name = spot.name);
+  }
+  filtered.sort((a, b) => b.seconds.compareTo(a.seconds));
+  return filtered;
+}
+
+/// Sorted distinct hours (0-23) present across [chokepoints] stop timestamps.
+List<int> chokepointHours(List<Chokepoint> chokepoints) {
+  final hours = <int>{};
+  for (final spot in chokepoints) {
+    for (final at in spot.times) {
+      hours.add(at.hour);
+    }
+  }
+  return hours.toList()..sort();
 }

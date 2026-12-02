@@ -11,6 +11,7 @@ import '../../shared/theme.dart';
 import '../../shared/view_model_scope.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/grouped.dart';
+import '../chokepoints/chokepoints_screen.dart';
 import './report_view_model.dart';
 
 class ReportScreen extends StatelessWidget {
@@ -102,6 +103,16 @@ class _ReportViewState extends State<ReportView> {
               onPressed: () => Navigator.of(context).maybePop(),
             ),
           ),
+          if (a != null && a.allChokepoints.isNotEmpty)
+            Positioned(
+              top: top + 2,
+              right: Spacing.md,
+              child: CircleIconButton(
+                icon: Icons.map_outlined,
+                label: 'Chokepoint map',
+                onPressed: () => Navigator.of(context, rootNavigator: true).push(ChokepointsScreen.route()),
+              ),
+            ),
         ],
       ),
     );
@@ -161,24 +172,31 @@ class _ReportViewState extends State<ReportView> {
           ),
         )
       else
-        InsetList(
-          children: [
-            for (final c in a.chokepoints)
+        Builder(
+          builder: (context) => InsetList(
+            children: [
+              for (final c in a.chokepoints)
+                ListTile(
+                  title: AppText(
+                    c.name ?? '${c.point.latitude.toStringAsFixed(4)}, ${c.point.longitude.toStringAsFixed(4)}',
+                    style: TextStyles.body,
+                    maxLines: 1,
+                  ),
+                  subtitle: AppText(
+                    '${c.count} ${c.count == 1 ? 'stop' : 'stops'} · ${c.times.map(formatTime).take(3).join(', ')}',
+                    style: TextStyles.footnote,
+                    color: AppColors.secondaryLabel,
+                    maxLines: 1,
+                  ),
+                  trailing: AppText(formatSeconds(c.seconds), style: TextStyles.headline, tabular: true),
+                ),
               ListTile(
-                title: AppText(
-                  c.name ?? '${c.point.latitude.toStringAsFixed(4)}, ${c.point.longitude.toStringAsFixed(4)}',
-                  style: TextStyles.body,
-                  maxLines: 1,
-                ),
-                subtitle: AppText(
-                  '${c.count} ${c.count == 1 ? 'stop' : 'stops'} · ${c.times.map(formatTime).take(3).join(', ')}',
-                  style: TextStyles.footnote,
-                  color: AppColors.secondaryLabel,
-                  maxLines: 1,
-                ),
-                trailing: AppText(formatSeconds(c.seconds), style: TextStyles.headline, tabular: true),
+                title: const AppText('View on Chokepoint Map', style: TextStyles.body, color: AppColors.accent),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context, rootNavigator: true).push(ChokepointsScreen.route()),
               ),
-          ],
+            ],
+          ),
         ),
       const SectionFooter('Places you stood under 5 km/h for 15 seconds or more. Stops within 150 m are grouped.'),
       if (a.excluded.isNotEmpty) ...[
