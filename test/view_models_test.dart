@@ -1,10 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:raider/data/services/location_service.dart';
 import 'package:raider/domain/logic/ride_analysis.dart';
+import 'package:raider/domain/logic/ride_recorder.dart';
 import 'package:raider/domain/models/app_settings.dart';
 import 'package:raider/domain/models/ride.dart';
 import 'package:raider/screens/chokepoints/chokepoints_view_model.dart';
+import 'package:raider/screens/cockpit/cockpit_view_model.dart';
 import 'package:raider/screens/history/history_view_model.dart';
 import 'package:raider/screens/history/report_view_model.dart';
+import 'package:raider/screens/navigate/navigate_view_model.dart';
 import 'package:raider/screens/share/share_card.dart';
 import 'package:raider/screens/share/share_ride_view_model.dart';
 
@@ -287,6 +292,135 @@ void main() {
       vm.clearFilters();
       expect(vm.chokepoints, hasLength(2));
       expect(vm.totalLostSeconds, closeTo(100, 1));
+    });
+  });
+
+  group('Location and CockpitViewModel', () {
+    testWidgets('NavigateViewModel explains before requesting and routes to Settings when denied', (tester) async {
+      final app = TestApp()
+        ..location.checkedAccess = LocationAccess.denied
+        ..location.access = LocationAccess.granted;
+      final r = app.repositories;
+      final vm = NavigateViewModel(places: r.places, routes: r.routes, sensors: r.sensors, settings: r.settings);
+      await tester.pump();
+      expect(vm.locationState, LocationState.denied);
+      expect(vm.needsLocationRationale, isTrue);
+      expect(app.location.ensureAccessCalls, 0);
+
+      await vm.requestLocationAccess();
+      await tester.pump();
+      expect(app.location.ensureAccessCalls, 1);
+      expect(vm.locationState, LocationState.ready);
+      expect(vm.needsLocationRationale, isFalse);
+      expect(vm.here, isNotNull);
+      vm.dispose();
+    });
+
+    testWidgets('NavigateViewModel distinguishes permanently denied and services off for Settings', (tester) async {
+      final deniedApp = TestApp()..location.access = LocationAccess.deniedForever;
+      final deniedVm = NavigateViewModel(
+        places: deniedApp.repositories.places,
+        routes: deniedApp.repositories.routes,
+        sensors: deniedApp.repositories.sensors,
+        settings: deniedApp.repositories.settings,
+      );
+      await tester.pump();
+      expect(deniedVm.locationState, LocationState.denied);
+      expect(deniedVm.needsLocationRationale, isFalse);
+      expect(deniedVm.permanentlyDenied, isTrue);
+      await deniedVm.openLocationSettings();
+      expect(deniedApp.location.openAppSettingsCalls, 1);
+      deniedVm.dispose();
+
+      final offApp = TestApp()..location.access = LocationAccess.off;
+      final offVm = NavigateViewModel(
+        places: offApp.repositories.places,
+        routes: offApp.repositories.routes,
+        sensors: offApp.repositories.sensors,
+        settings: offApp.repositories.settings,
+      );
+      await tester.pump();
+      expect(offVm.locationState, LocationState.off);
+      await offVm.openLocationSettings();
+      expect(offApp.location.openLocationSettingsCalls, 1);
+      offVm.dispose();
+    });
+
+    testWidgets('CockpitViewModel starts and stops GPS and motion subscriptions cleanly', (tester) async {
+      final app = TestApp(withRides: false);
+      final r = app.repositories;
+      final vm = CockpitViewModel(
+        rides: r.rides,
+        settings: r.settings,
+        sensors: r.sensors,
+        routes: r.routes,
+        places: r.places,
+      );
+      await tester.pump();
+      expect(app.location.hasFixListener, isTrue);
+      expect(app.motion.hasSampleListener, isTrue);
+
+      final first = vm.finish();
+      final second = vm.finish();
+      expect(second.id, first.id);
+      expect(r.rides.rides, hasLength(1));
+      await tester.pump();
+      expect(app.location.hasFixListener, isFalse);
+      expect(app.motion.hasSampleListener, isFalse);
+
+      vm.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('CockpitViewModel explains location before requesting and cleans up on early discard', (tester) async {
+      final app = TestApp(withRides: false)
+        ..location.checkedAccess = LocationAccess.denied
+        ..location.access = LocationAccess.granted;
+      final r = app.repositories;
+      final vm = CockpitViewModel(
+        rides: r.rides,
+        settings: r.settings,
+        sensors: r.sensors,
+        routes: r.routes,
+        places: r.places,
+      );
+      await tester.pump();
+      expect(vm.needsLocationRationale, isTrue);
+      expect(app.location.ensureAccessCalls, 0);
+      expect(app.location.hasFixListener, isFalse);
+      expect(app.motion.hasSampleListener, isTrue);
+
+      await vm.requestLocationAccess();
+      await vm.requestLocationAccess();
+      await tester.pump();
+      expect(app.location.ensureAccessCalls, 1);
+      expect(vm.needsLocationRationale, isFalse);
+      expect(app.location.hasFixListener, isTrue);
+
+      vm.discard();
+      await tester.pump();
+      expect(app.location.hasFixListener, isFalse);
+      expect(app.motion.hasSampleListener, isFalse);
+      expect(r.rides.rides, isEmpty);
+
+      vm.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('CockpitViewModel does not start GPS after early dispose', (tester) async {
+      final app = TestApp(withRides: false);
+      final r = app.repositories;
+      final vm = CockpitViewModel(
+        rides: r.rides,
+        settings: r.settings,
+        sensors: r.sensors,
+        routes: r.routes,
+        places: r.places,
+      );
+      vm.dispose();
+      await tester.pump();
+      expect(app.location.hasFixListener, isFalse);
+      expect(app.motion.hasSampleListener, isFalse);
     });
   });
 }

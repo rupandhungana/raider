@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
@@ -21,16 +23,49 @@ import 'package:raider/shared/app_scope.dart';
 
 /// GPS that the test drives: push fixes with [send].
 class FakeLocationService implements LocationService {
-  FakeLocationService({this.access = LocationAccess.granted, this.here = const LatLng(27.7172, 85.3240)});
+  FakeLocationService({
+    this.access = LocationAccess.granted,
+    this.checkedAccess,
+    this.backgroundGranted = true,
+    this.here = const LatLng(27.7172, 85.3240),
+  });
 
   LocationAccess access;
+  LocationAccess? checkedAccess;
+  bool backgroundGranted;
   final LatLng here;
-  final _fixes = StreamController<Fix>.broadcast();
+  int checkAccessCalls = 0;
+  int ensureAccessCalls = 0;
+  int openAppSettingsCalls = 0;
+  int openLocationSettingsCalls = 0;
+  bool hasFixListener = false;
+  late final _fixes = StreamController<Fix>.broadcast(
+    onListen: () => hasFixListener = true,
+    onCancel: () => hasFixListener = false,
+  );
+
+  @override
+  TargetPlatform? get platform => TargetPlatform.android;
+
+  @override
+  LocationSettings get recordingSettings => const LocationSettings();
 
   void send(Fix fix) => _fixes.add(fix);
 
   @override
-  Future<LocationAccess> ensureAccess() async => access;
+  Future<LocationAccess> checkAccess() async {
+    checkAccessCalls++;
+    return checkedAccess ?? access;
+  }
+
+  @override
+  Future<LocationAccess> ensureAccess() async {
+    ensureAccessCalls++;
+    return access;
+  }
+
+  @override
+  Future<bool> ensureBackgroundAccess() async => backgroundGranted;
 
   @override
   Stream<Fix> fixes() => _fixes.stream;
@@ -42,11 +77,21 @@ class FakeLocationService implements LocationService {
   Future<Fix> current() async => Fix(point: here, time: DateTime.now(), accuracyM: 10);
 
   @override
-  Future<void> openSettings() async {}
+  Future<void> openSettings({bool locationServices = false}) async {
+    if (locationServices) {
+      openLocationSettingsCalls++;
+    } else {
+      openAppSettingsCalls++;
+    }
+  }
 }
 
 class FakeMotionService implements MotionService {
-  final _samples = StreamController<MotionSample>.broadcast();
+  bool hasSampleListener = false;
+  late final _samples = StreamController<MotionSample>.broadcast(
+    onListen: () => hasSampleListener = true,
+    onCancel: () => hasSampleListener = false,
+  );
 
   void send(MotionSample sample) => _samples.add(sample);
 
