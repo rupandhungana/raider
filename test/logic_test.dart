@@ -263,6 +263,208 @@ void main() {
     });
   });
 
+  group('ride analysis', () {
+    Ride makeRide(
+      String id,
+      DateTime start, {
+      Duration moving = const Duration(minutes: 10),
+      double distanceKm = 5,
+      double topKmh = 50,
+      int maxLeanLeft = 10,
+      int maxLeanRight = 10,
+    }) => Ride(
+      id: id,
+      startedAt: start,
+      moving: moving,
+      distanceKm: distanceKm,
+      topKmh: topKmh,
+      maxLeanLeft: maxLeanLeft,
+      maxLeanRight: maxLeanRight,
+      route: 'Route $id',
+    );
+
+    List<RoutePoint> trackWithStop({
+      required DateTime start,
+      required double stopLat,
+      double stopLon = 85.32,
+      int stopSeconds = 30,
+    }) {
+      const mPerDeg = 111320.0;
+      const moveSpeed = 30 / 3.6;
+      final points = <RoutePoint>[];
+      var lat = stopLat - 60 * moveSpeed / mPerDeg;
+      for (var i = 0; i <= 60; i++) {
+        points.add(
+          RoutePoint(
+            lat: lat,
+            lon: stopLon,
+            time: start.millisecondsSinceEpoch + i * 1000,
+            speed: moveSpeed,
+          ),
+        );
+        lat += moveSpeed / mPerDeg;
+      }
+      for (var i = 1; i <= stopSeconds + 1; i++) {
+        points.add(
+          RoutePoint(
+            lat: stopLat,
+            lon: stopLon,
+            time: start.millisecondsSinceEpoch + (60 + i) * 1000,
+            speed: 0,
+          ),
+        );
+      }
+      final resumeOffset = 60 + stopSeconds + 2;
+      lat = stopLat + moveSpeed / mPerDeg;
+      for (var i = 0; i <= 60; i++) {
+        points.add(
+          RoutePoint(
+            lat: lat,
+            lon: stopLon,
+            time: start.millisecondsSinceEpoch + (resumeOffset + i) * 1000,
+            speed: moveSpeed,
+          ),
+        );
+        lat += moveSpeed / mPerDeg;
+      }
+      return points;
+    }
+
+    test('excludes empty, simulated, short, and glitch rides with reasons', () {
+      final t0 = DateTime(2026, 10, 1, 9);
+      final rides = [
+        makeRide('empty', t0),
+        makeRide('sim', t0.add(const Duration(hours: 1))),
+        makeRide('short', t0.add(const Duration(hours: 2)), distanceKm: 0.3),
+        makeRide('fast', t0.add(const Duration(hours: 3)), topKmh: 165),
+        makeRide('lean', t0.add(const Duration(hours: 4)), maxLeanRight: 75),
+      ];
+      final tracks = {
+        'empty': const <RoutePoint>[],
+        'sim': track(start: t0, seconds: 60, kmh: 45),
+        'short': track(start: t0, seconds: 60, kmh: 20),
+        'fast': track(start: t0, seconds: 120, kmh: 30),
+        'lean': track(start: t0, seconds: 120, kmh: 30),
+      };
+
+      final analysis = analyseRides(rides, (id) => tracks[id]!);
+      expect(analysis.rides, isEmpty);
+      expect(analysis.excluded.map((e) => e.reason), [
+        'No GPS points',
+        'Simulated ride',
+        'Under 0.5 km (test)',
+        'Impossible top speed (GPS glitch)',
+        'Impossible lean (sensor glitch)',
+      ]);
+    });
+
+    test('computes day/night speeds and all five start-time bands', () {
+      final day = DateTime(2026, 10, 1);
+      final rides = [
+        makeRide('late', day.add(const Duration(hours: 2, minutes: 15)), distanceKm: 6), // 36 km/h, night
+        makeRide('morning', day.add(const Duration(hours: 8, minutes: 15)), distanceKm: 4), // 24 km/h, day
+        makeRide('midday', day.add(const Duration(hours: 13)), distanceKm: 5), // 30 km/h, day
+        makeRide('evening', day.add(const Duration(hours: 17, minutes: 30)), distanceKm: 3), // 18 km/h, day
+        makeRide('night', day.add(const Duration(hours: 21)), distanceKm: 8), // 48 km/h, night
+      ];
+
+      final analysis = analyseRides(rides, (id) {
+        final ride = rides.firstWhere((r) => r.id == id);
+        return track(start: ride.startedAt, seconds: 120);
+      });
+
+      expect(analysis.dayRides, hasLength(3));
+      expect(analysis.nightRides, hasLength(2));
+      expect(analysis.dayKmh, closeTo(24.0, 0.01));
+      expect(analysis.nightKmh, closeTo(42.0, 0.01));
+      expect(analysis.bands.map((b) => (b.label, b.rides, b.kmh?.round())), [
+        ('Late night', 1, 36),
+        ('Morning', 1, 24),
+        ('Midday', 1, 30),
+        ('Evening', 1, 18),
+        ('Night', 1, 48),
+      ]);
+    });
+
+    test('detects crawls, hard brakes, hard launches, and speed histogram', () {
+      final start = DateTime(2026, 10, 1, 9);
+      const mPerDeg = 111320.0;
+      final points = <RoutePoint>[];
+      var lat = 27.70;
+      void push(int sec, double speedMs) {
+        points.add(RoutePoint(lat: lat, lon: 85.32, time: start.millisecondsSinceEpoch + sec * 1000, speed: speedMs));
+        lat += speedMs / mPerDeg;
+      }
+
+      for (var s = 0; s <= 60; s++) {
+        push(s, 15.0); // 54 km/h
+      }
+      push(61, 10.0);
+      push(62, 5.0); // (5 - 15) / 2 = -5.0 m/s^2 -> hard brake
+      for (var s = 63; s <= 98; s++) {
+        push(s, 2.5); // 9 km/h crawl for 35s
+      }
+      push(99, 6.0);
+      push(100, 10.0); // (10 - 2.5) / 2 = +3.75 m/s^2 -> hard launch
+      for (var s = 101; s <= 170; s++) {
+        push(s, 10.0); // 36 km/h
+      }
+
+      final ride = makeRide('events', start, moving: const Duration(minutes: 3), distanceKm: 2, topKmh: 54);
+      final analysis = analyseRides([ride], (_) => points);
+
+      expect(analysis.crawls, hasLength(1));
+      expect(analysis.crawls.single.seconds, closeTo(35, 0.1));
+      expect(analysis.hardBrakes, 1);
+      expect(analysis.hardLaunches, 1);
+      expect(analysis.histogram[0], greaterThan(30));
+      expect(analysis.histogram[3], greaterThan(60));
+      expect(analysis.histogram[5], greaterThan(55));
+    });
+
+    test('groups nearby chokepoints and filters lost time by hour range', () {
+      final tMorning1 = DateTime(2026, 10, 1, 8, 0);
+      final tEvening = DateTime(2026, 10, 1, 17, 0);
+      final tMorning2 = DateTime(2026, 10, 1, 8, 20);
+
+      final r1 = makeRide('r1', tMorning1, distanceKm: 2);
+      final r2 = makeRide('r2', tEvening, distanceKm: 2);
+      final r3 = makeRide('r3', tMorning2, distanceKm: 2);
+
+      final tracks = {
+        'r1': trackWithStop(start: tMorning1, stopLat: 27.7100, stopSeconds: 30),
+        // ~55 m away from r1's stop, so grouped into the same chokepoint.
+        'r2': trackWithStop(start: tEvening, stopLat: 27.7105, stopSeconds: 50),
+        // >1 km away, so separate chokepoint.
+        'r3': trackWithStop(start: tMorning2, stopLat: 27.7200, stopSeconds: 20),
+      };
+
+      final analysis = analyseRides([r1, r2, r3], (id) => tracks[id]!);
+      expect(analysis.allChokepoints, hasLength(2));
+      expect(analysis.allChokepoints.first.count, 2);
+      expect(analysis.allChokepoints.first.seconds, closeTo(80, 1));
+      expect(chokepointHours(analysis.allChokepoints), [8, 17]);
+
+      analysis.allChokepoints.first.name = 'Maitighar';
+
+      final morningOnly = filterChokepoints(analysis.allChokepoints, startHour: 8, endHour: 9);
+      expect(morningOnly, hasLength(2));
+      expect(morningOnly.first.name, 'Maitighar');
+      expect(morningOnly.first.count, 1);
+      expect(morningOnly.first.seconds, closeTo(30, 1));
+      expect(morningOnly.last.seconds, closeTo(20, 1));
+
+      final eveningOnly = filterChokepoints(analysis.allChokepoints, startHour: 17, endHour: 18);
+      expect(eveningOnly, hasLength(1));
+      expect(eveningOnly.single.name, 'Maitighar');
+      expect(eveningOnly.single.seconds, closeTo(50, 1));
+
+      expect(matchesHourRange(DateTime(2026, 10, 1, 22), startHour: 20, endHour: 6), isTrue);
+      expect(matchesHourRange(DateTime(2026, 10, 1, 3), startHour: 20, endHour: 6), isTrue);
+      expect(matchesHourRange(DateTime(2026, 10, 1, 12), startHour: 20, endHour: 6), isFalse);
+    });
+  });
+
   group('saving', () {
     test('rides and their tracks survive a restart', () {
       final store = MemoryLocalStore();
