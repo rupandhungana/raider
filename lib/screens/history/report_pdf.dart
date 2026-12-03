@@ -21,7 +21,16 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
   String speed(double? kmh) => kmh == null ? '–' : formatSpeed(kmh, units);
   final first = a.rides.firstOrNull?.ride.startedAt;
   final last = a.rides.lastOrNull?.ride.startedAt;
-  final range = first == null ? '' : '${_date(first)} to ${_date(last!)}';
+  final range = first == null
+      ? ''
+      : _date(first) == _date(last!)
+      ? _date(first)
+      : '${_date(first)} to ${_date(last)}';
+  final meta = [
+    if (bike.trim().isNotEmpty) bike.trim(),
+    if (range.isNotEmpty) range,
+    'made ${_longDate(now ?? DateTime.now())}',
+  ].join(' · ');
 
   pw.Widget card(String value, String label, {PdfColor color = _ink, double size = 17}) => pw.Expanded(
     child: pw.Container(
@@ -38,17 +47,14 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
     ),
   );
 
-  pw.Widget section(String title, List<pw.Widget> children) => pw.Padding(
-    padding: const pw.EdgeInsets.only(top: 20),
-    child: pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(title, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 8),
-        ...children,
-      ],
+  // Return a flat list so MultiPage can split long tables across pages.
+  List<pw.Widget> section(String title, List<pw.Widget> children) => [
+    pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 20, bottom: 8),
+      child: pw.Text(title, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
     ),
-  );
+    ...children,
+  ];
 
   pw.Widget table(List<String> headers, List<List<String>> rows, {Set<int> numeric = const {}}) => pw.TableHelper.fromTextArray(
     headers: headers,
@@ -86,7 +92,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
       ),
       build: (context) => [
         pw.Text('Ride report', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
-        pw.Text('$bike · $range · made ${_longDate(now ?? DateTime.now())}', style: const pw.TextStyle(color: _muted)),
+        pw.Text(meta, style: const pw.TextStyle(color: _muted)),
         pw.SizedBox(height: 14),
         pw.Row(
           children: [
@@ -99,7 +105,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
             card(formatSeconds(a.stoppedSeconds), 'stopped in traffic'),
           ],
         ),
-        section('Day and night', [
+        ...section('Day and night', [
           pw.Row(
             children: [
               card('${speed(a.dayKmh)} $unit', 'average moving speed by day · ${a.dayRides.length} rides', color: _day, size: 24),
@@ -113,7 +119,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
             ],
           ),
         ]),
-        section('Speed by start time', [
+        ...section('Speed by start time', [
           table(
             ['TIME OF DAY', 'HOURS', 'RIDES', 'AVG MOVING SPEED'],
             [
@@ -123,7 +129,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
             numeric: {2, 3},
           ),
         ]),
-        section('Chokepoints', [
+        ...section('Chokepoints', [
           if (a.chokepoints.isEmpty)
             pw.Text('No stops of 15 seconds or more.', style: const pw.TextStyle(color: _muted))
           else
@@ -135,7 +141,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
                     c.name ?? '${c.point.latitude.toStringAsFixed(4)}, ${c.point.longitude.toStringAsFixed(4)}',
                     '${c.count}',
                     formatSeconds(c.seconds),
-                    c.times.map(formatTime).join(', '),
+                    _whenList(c.times),
                   ],
               ],
               numeric: {1, 2, 3},
@@ -147,7 +153,7 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
             ),
           note('A stop is under 5 km/h for 15 seconds or more. Stops within 150 m are grouped.'),
         ]),
-        section('Share of riding time by speed ($unit)', [
+        ...section('Share of riding time by speed ($unit)', [
           pw.SizedBox(
             height: 120,
             child: pw.Row(
@@ -183,23 +189,26 @@ Future<Uint8List> buildRideReport(RideAnalysis a, {required Units units, require
             'max lean ${a.maxLeanLeft}° left, ${a.maxLeanRight}° right.',
           ),
         ]),
-        section('Rides', [
-          table(
-            ['DATE', 'START', '', 'DISTANCE', 'AVG MOVING', 'TOP', 'STOPPED'],
-            [
-              for (final r in a.rides)
-                [
-                  _date(r.ride.startedAt),
-                  formatTime(r.ride.startedAt),
-                  r.night ? 'Night' : 'Day',
-                  '${formatDistance(r.ride.distanceKm, units)} $dist',
-                  '${speed(r.ride.averageKmh)} $unit',
-                  '${speed(r.ride.topKmh)} $unit',
-                  r.stoppedSeconds > 0 ? formatSeconds(r.stoppedSeconds) : '–',
-                ],
-            ],
-            numeric: {3, 4, 5, 6},
-          ),
+        ...section('Rides', [
+          if (a.rides.isEmpty)
+            pw.Text('No rides recorded yet.', style: const pw.TextStyle(color: _muted))
+          else
+            table(
+              ['DATE', 'START', '', 'DISTANCE', 'AVG MOVING', 'TOP', 'STOPPED'],
+              [
+                for (final r in a.rides)
+                  [
+                    _date(r.ride.startedAt),
+                    formatTime(r.ride.startedAt),
+                    r.night ? 'Night' : 'Day',
+                    '${formatDistance(r.ride.distanceKm, units)} $dist',
+                    '${speed(r.ride.averageKmh)} $unit',
+                    '${speed(r.ride.topKmh)} $unit',
+                    r.stoppedSeconds > 0 ? formatSeconds(r.stoppedSeconds) : '–',
+                  ],
+              ],
+              numeric: {3, 4, 5, 6},
+            ),
           if (a.excluded.isNotEmpty)
             note(
               '${a.excluded.length} ${a.excluded.length == 1 ? 'ride' : 'rides'} left out: '
@@ -217,3 +226,9 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 
 String _date(DateTime t) => '${_weekdays[t.weekday - 1]} ${t.day} ${_months[t.month - 1]}';
 String _longDate(DateTime t) => '${t.day} ${monthName(t.month)} ${t.year}';
+
+String _whenList(List<DateTime> times) {
+  if (times.isEmpty) return '–';
+  if (times.length <= 6) return times.map(formatTime).join(', ');
+  return '${times.take(6).map(formatTime).join(', ')} (+${times.length - 6} more)';
+}
