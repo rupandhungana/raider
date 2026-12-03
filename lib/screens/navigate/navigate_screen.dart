@@ -62,7 +62,13 @@ class _NavigateViewState extends State<NavigateView> {
     if (request.center != null) {
       _map.move(request.center!, request.zoom ?? 14);
     } else if (request.fit != null && request.fit!.length > 1) {
-      _map.fitCamera(CameraFit.coordinates(coordinates: request.fit!, padding: padding, maxZoom: 17));
+      _map.fitCamera(
+        CameraFit.coordinates(
+          coordinates: request.fit!,
+          padding: padding,
+          maxZoom: 17,
+        ),
+      );
     }
   }
 
@@ -74,12 +80,19 @@ class _NavigateViewState extends State<NavigateView> {
     final destination = vm.destination;
     // Keep the search field's text in step when the view model sets it (choosing a result, clearing).
     if (!_focus.hasFocus && _query.text != vm.query) _query.text = vm.query;
-    final fitPadding = EdgeInsets.fromLTRB(40, padding.top + 80, 40, bottomOverlayGap + 300);
+    final fitPadding = EdgeInsets.fromLTRB(
+      40,
+      padding.top + 80,
+      40,
+      bottomOverlayGap + 300,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _applyCamera(fitPadding);
     });
     final routes = vm.routes;
-    final alternativeColor = context.resolve(AppColors.secondaryLabel).withValues(alpha: 0.7);
+    final alternativeColor = context
+        .resolve(AppColors.secondaryLabel)
+        .withValues(alpha: 0.7);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -88,11 +101,18 @@ class _NavigateViewState extends State<NavigateView> {
           Positioned.fill(
             child: OsmMap(
               controller: _map,
-              attributionPadding: const EdgeInsets.fromLTRB(Spacing.sm, 0, 0, bottomOverlayGap + 4),
+              attributionPadding: const EdgeInsets.fromLTRB(
+                Spacing.sm,
+                0,
+                0,
+                bottomOverlayGap + 4,
+              ),
               options: MapOptions(
                 initialCenter: vm.here ?? kathmandu,
                 initialZoom: 13,
-                interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                ),
                 onMapReady: () {
                   _mapReady = true;
                   _applyCamera(fitPadding);
@@ -114,7 +134,12 @@ class _NavigateViewState extends State<NavigateView> {
                   polylines: [
                     for (var i = 0; i < routes.length; i++)
                       if (i != vm.selectedRoute)
-                        Polyline(points: routes[i].points, strokeWidth: 5, color: alternativeColor, hitValue: i),
+                        Polyline(
+                          points: routes[i].points,
+                          strokeWidth: 5,
+                          color: alternativeColor,
+                          hitValue: i,
+                        ),
                   ],
                   hitNotifier: _altHits,
                 ),
@@ -122,7 +147,8 @@ class _NavigateViewState extends State<NavigateView> {
                 MarkerLayer(
                   markers: [
                     if (vm.here != null) youMarker(context, vm.here!),
-                    if (destination != null) flagMarker(context, destination.point),
+                    if (destination != null)
+                      flagMarker(context, destination.point),
                   ],
                 ),
               ],
@@ -135,7 +161,9 @@ class _NavigateViewState extends State<NavigateView> {
             child: Column(
               children: [
                 _SearchField(viewModel: vm, controller: _query, focus: _focus),
-                if (vm.searchOpen && (vm.query.trim().length >= 2 || vm.searchError != null)) ...[
+                if (vm.searchOpen &&
+                    (vm.query.trim().length >= 2 ||
+                        vm.searchError != null)) ...[
                   const SizedBox(height: Spacing.sm),
                   _Results(viewModel: vm, focus: _focus),
                 ],
@@ -157,7 +185,10 @@ class _NavigateViewState extends State<NavigateView> {
                       color: AppColors.accent,
                       onPressed: vm.recenter,
                     ),
-                  if (destination != null) ...[const SizedBox(height: 12), _TripCard(viewModel: vm)],
+                  if (destination != null) ...[
+                    const SizedBox(height: 12),
+                    _TripCard(viewModel: vm),
+                  ],
                   if (destination == null &&
                       vm.locationState != LocationState.ready &&
                       vm.locationState != LocationState.pending) ...[
@@ -181,7 +212,11 @@ class _NavigateViewState extends State<NavigateView> {
 }
 
 class _SearchField extends StatelessWidget {
-  const _SearchField({required this.viewModel, required this.controller, required this.focus});
+  const _SearchField({
+    required this.viewModel,
+    required this.controller,
+    required this.focus,
+  });
 
   final NavigateViewModel viewModel;
   final TextEditingController controller;
@@ -197,19 +232,27 @@ class _SearchField extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: Spacing.md),
-            Icon(Icons.search, size: 20, color: context.resolve(AppColors.secondaryLabel)),
+            Icon(
+              Icons.search,
+              size: 20,
+              color: context.resolve(AppColors.secondaryLabel),
+            ),
             Expanded(
               child: TextField(
                 controller: controller,
                 focusNode: focus,
                 decoration: InputDecoration(
                   hintText: 'Search or paste a maps link',
-                  hintStyle: TextStyles.body.copyWith(color: context.resolve(AppColors.secondaryLabel)),
+                  hintStyle: TextStyles.body.copyWith(
+                    color: context.resolve(AppColors.secondaryLabel),
+                  ),
                   border: InputBorder.none,
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
-                style: TextStyles.body.copyWith(color: context.resolve(AppColors.label)),
+                style: TextStyles.body.copyWith(
+                  color: context.resolve(AppColors.label),
+                ),
                 onTap: vm.beginSearch,
                 onChanged: vm.updateQuery,
                 textInputAction: TextInputAction.search,
@@ -219,11 +262,16 @@ class _SearchField extends StatelessWidget {
             if (vm.searching && !vm.searchOpen)
               const Padding(
                 padding: EdgeInsets.only(right: Spacing.md),
-                child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
             if (vm.searchOpen)
               TextButton(
-                style: TextButton.styleFrom(padding: const EdgeInsets.only(right: Spacing.md)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.only(right: Spacing.md),
+                ),
                 onPressed: () {
                   focus.unfocus();
                   vm.endSearch();
@@ -249,7 +297,11 @@ class _Results extends StatelessWidget {
     final results = vm.results;
     Widget message(String text) => Padding(
       padding: const EdgeInsets.all(Spacing.md),
-      child: AppText(text, style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+      child: AppText(
+        text,
+        style: TextStyles.subheadline,
+        color: AppColors.secondaryLabel,
+      ),
     );
     return InsetCard(
       radius: Radii.card,
@@ -272,9 +324,21 @@ class _Results extends StatelessWidget {
                 itemBuilder: (context, i) {
                   final place = results[i];
                   return ListTile(
-                    contentPadding: const EdgeInsets.fromLTRB(Spacing.md, 8, Spacing.md, 8),
-                    leading: Icon(Icons.place, color: context.resolve(AppColors.secondaryLabel)),
-                    title: AppText(place.name, style: TextStyles.body, maxLines: 1),
+                    contentPadding: const EdgeInsets.fromLTRB(
+                      Spacing.md,
+                      8,
+                      Spacing.md,
+                      8,
+                    ),
+                    leading: Icon(
+                      Icons.place,
+                      color: context.resolve(AppColors.secondaryLabel),
+                    ),
+                    title: AppText(
+                      place.name,
+                      style: TextStyles.body,
+                      maxLines: 1,
+                    ),
                     subtitle: AppText(
                       place.address,
                       style: TextStyles.subheadline,
@@ -313,11 +377,13 @@ class _LocationNotice extends StatelessWidget {
     final String actionLabel;
     final VoidCallback onAction;
     if (off) {
-      message = 'Location Services are off. Turn them on in Settings to plan routes from where you are.';
+      message =
+          'Location Services are off. Turn them on in Settings to plan routes from where you are.';
       actionLabel = 'Open Settings';
       onAction = vm.openLocationSettings;
     } else if (vm.needsLocationRationale) {
-      message = 'Raider uses your location to show where you are and plan routes from your position.';
+      message =
+          'Raider uses your location to show where you are and plan routes from your position.';
       actionLabel = 'Allow Location';
       onAction = vm.requestLocationAccess;
     } else {
@@ -333,15 +399,25 @@ class _LocationNotice extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            vm.needsLocationRationale ? Icons.location_on_outlined : Icons.location_disabled,
-            color: context.resolve(vm.needsLocationRationale ? AppColors.accent : AppColors.orange),
+            vm.needsLocationRationale
+                ? Icons.location_on_outlined
+                : Icons.location_disabled,
+            color: context.resolve(
+              vm.needsLocationRationale ? AppColors.accent : AppColors.orange,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: AppText(message, style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+            child: AppText(
+              message,
+              style: TextStyles.subheadline,
+              color: AppColors.secondaryLabel,
+            ),
           ),
           TextButton(
-            style: TextButton.styleFrom(padding: const EdgeInsets.only(left: Spacing.sm)),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.only(left: Spacing.sm),
+            ),
             onPressed: onAction,
             child: Text(actionLabel),
           ),
@@ -363,7 +439,9 @@ class _TripCard extends StatelessWidget {
     final route = vm.route;
     final arriveAt = route == null
         ? null
-        : formatTime(DateTime.now().add(Duration(seconds: route.durationS.round()))).split(' ');
+        : formatTime(
+            DateTime.now().add(Duration(seconds: route.durationS.round())),
+          ).split(' ');
     return InsetCard(
       radius: Radii.sheet,
       padding: const EdgeInsets.all(20),
@@ -378,13 +456,26 @@ class _TripCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppText(place.name, style: TextStyles.headline, maxLines: 1),
+                    AppText(
+                      place.name,
+                      style: TextStyles.headline,
+                      maxLines: 1,
+                    ),
                     const SizedBox(height: 2),
-                    AppText(place.address, style: TextStyles.subheadline, color: AppColors.secondaryLabel, maxLines: 1),
+                    AppText(
+                      place.address,
+                      style: TextStyles.subheadline,
+                      color: AppColors.secondaryLabel,
+                      maxLines: 1,
+                    ),
                   ],
                 ),
               ),
-              IconButton(tooltip: 'Close trip', onPressed: vm.clearDestination, icon: const Icon(Icons.close)),
+              IconButton(
+                tooltip: 'Close trip',
+                onPressed: vm.clearDestination,
+                icon: const Icon(Icons.close),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -393,7 +484,10 @@ class _TripCard extends StatelessWidget {
             child: SegmentedButton<RouteStyle>(
               segments: [
                 for (final style in RouteStyle.values)
-                  ButtonSegment<RouteStyle>(value: style, label: Text(style.label)),
+                  ButtonSegment<RouteStyle>(
+                    value: style,
+                    label: Text(style.label),
+                  ),
               ],
               selected: {vm.style},
               showSelectedIcon: false,
@@ -405,7 +499,10 @@ class _TripCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: StatTile(label: 'Time', value: formatTravelTime(route.durationS)),
+                  child: StatTile(
+                    label: 'Time',
+                    value: formatTravelTime(route.durationS),
+                  ),
                 ),
                 Expanded(
                   child: StatTile(
@@ -415,20 +512,34 @@ class _TripCard extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: StatTile(label: 'Arrive', value: arriveAt.first, unit: arriveAt.last),
+                  child: StatTile(
+                    label: 'Arrive',
+                    value: arriveAt.first,
+                    unit: arriveAt.last,
+                  ),
                 ),
               ],
             ),
-            if (vm.routes.length > 1) ...[const SizedBox(height: 12), _RouteChoices(viewModel: vm)],
+            if (vm.routes.length > 1) ...[
+              const SizedBox(height: 12),
+              _RouteChoices(viewModel: vm),
+            ],
           ] else if (vm.routing)
             const SizedBox(
               height: 52,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                   SizedBox(width: Spacing.sm),
-                  AppText('Finding routes…', style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+                  AppText(
+                    'Finding routes…',
+                    style: TextStyles.subheadline,
+                    color: AppColors.secondaryLabel,
+                  ),
                 ],
               ),
             )
@@ -436,7 +547,11 @@ class _TripCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: AppText(vm.routeError!, style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+                  child: AppText(
+                    vm.routeError!,
+                    style: TextStyles.subheadline,
+                    color: AppColors.secondaryLabel,
+                  ),
                 ),
                 TextButton(onPressed: vm.retry, child: const Text('Try Again')),
               ],
@@ -453,7 +568,10 @@ class _TripCard extends StatelessWidget {
             icon: Icons.play_arrow,
             onPressed: vm.trip == null
                 ? null
-                : () => Navigator.of(context, rootNavigator: true).push(CockpitScreen.route(trip: vm.trip)),
+                : () => Navigator.of(
+                    context,
+                    rootNavigator: true,
+                  ).push(CockpitScreen.route(trip: vm.trip)),
           ),
         ],
       ),
@@ -479,15 +597,23 @@ class _RouteChoices extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(36),
                 padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-                backgroundColor: context.resolve(i == vm.selectedRoute ? AppColors.accent : AppColors.tertiaryFill),
-                foregroundColor: context.resolve(i == vm.selectedRoute ? AppColors.onAccent : AppColors.label),
+                backgroundColor: context.resolve(
+                  i == vm.selectedRoute
+                      ? AppColors.accent
+                      : AppColors.tertiaryFill,
+                ),
+                foregroundColor: context.resolve(
+                  i == vm.selectedRoute ? AppColors.onAccent : AppColors.label,
+                ),
               ),
               onPressed: () => vm.selectRoute(i),
               child: AppText(
                 formatTravelTime(vm.routes[i].durationS),
                 style: TextStyles.subheadline,
                 weight: FontWeight.w600,
-                color: i == vm.selectedRoute ? AppColors.onAccent : AppColors.label,
+                color: i == vm.selectedRoute
+                    ? AppColors.onAccent
+                    : AppColors.label,
                 tabular: true,
               ),
             ),

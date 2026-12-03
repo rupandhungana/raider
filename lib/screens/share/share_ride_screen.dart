@@ -65,6 +65,7 @@ class _ShareRideViewState extends State<ShareRideView> {
     final vm = widget.viewModel;
     vm.busy = true;
     try {
+      await WidgetsBinding.instance.endOfFrame;
       final boundary = _card.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

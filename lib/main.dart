@@ -1,70 +1,74 @@
 import 'package:flutter/material.dart';
 
 import 'data/repositories/garage_repository.dart';
-import 'data/repositories/map_repository.dart';
-import 'domain/models/garage_models.dart';
-import 'screens/garage/garage_screen.dart';
-import 'screens/map/map_screen.dart';
+import 'data/repositories/place_repository.dart';
+import 'data/repositories/ride_repository.dart';
+import 'data/repositories/route_repository.dart';
+import 'data/repositories/sensor_repository.dart';
+import 'data/repositories/settings_repository.dart';
+import 'data/services/local_store.dart';
+import 'data/services/place_search_service.dart';
+import 'data/services/routing_service.dart';
+import 'domain/models/app_settings.dart';
+import 'screens/shell/root_shell.dart';
+import 'shared/app_scope.dart';
+import 'shared/theme.dart';
 
-void main() {
-  runApp(const RaiderApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = await FileLocalStore.open();
+  runApp(
+    RaiderApp(
+      repositories: Repositories(
+        rides: RideRepository(store),
+        settings: SettingsRepository(store),
+        garage: GarageRepository(store),
+        places: PlaceRepository(PlaceSearchService()),
+        routes: RouteRepository(RoutingService()),
+        sensors: SensorRepository(),
+      ),
+    ),
+  );
 }
 
-class RaiderApp extends StatelessWidget {
-  const RaiderApp({super.key});
+class RaiderApp extends StatefulWidget {
+  const RaiderApp({super.key, required this.repositories});
+
+  final Repositories repositories;
+
+  @override
+  State<RaiderApp> createState() => _RaiderAppState();
+}
+
+class _RaiderAppState extends State<RaiderApp> {
+  final _selectedTab = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _selectedTab.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Raider',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3157D5)), useMaterial3: true),
-      home: RaiderShell(garage: GarageRepository(), map: MapRepository()),
-    );
-  }
-}
-
-class RaiderShell extends StatefulWidget {
-  const RaiderShell({super.key, required this.garage, required this.map});
-
-  final GarageRepository garage;
-  final MapRepository map;
-
-  @override
-  State<RaiderShell> createState() => _RaiderShellState();
-}
-
-class _RaiderShellState extends State<RaiderShell> {
-  int _index = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.map.addRoute(const MapRoute(
-      id: 'sample',
-      name: 'Kathmandu loop',
-      distanceKm: 18.4,
-      averageKmh: 31.2,
-      rideCount: 3,
-      points: [(lat: 27.7172, lon: 85.3240), (lat: 27.7220, lon: 85.3300), (lat: 27.7280, lon: 85.3260)],
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final screens = [
-      GarageScreen(repository: widget.garage),
-      MapScreen(repository: widget.map),
-    ];
-
-    return Scaffold(
-      body: IndexedStack(index: _index, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.garage_outlined), selectedIcon: Icon(Icons.garage), label: 'Garage'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Map'),
-        ],
+    final settings = widget.repositories.settings;
+    return AppScope(
+      repositories: widget.repositories,
+      selectedTab: _selectedTab,
+      child: ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) => MaterialApp(
+          title: 'Raider',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: switch (settings.settings.appearance) {
+            Appearance.light => ThemeMode.light,
+            Appearance.dark => ThemeMode.dark,
+            Appearance.system => ThemeMode.system,
+          },
+          home: const RootShell(),
+        ),
       ),
     );
   }

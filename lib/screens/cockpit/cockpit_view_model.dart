@@ -61,7 +61,8 @@ class CockpitViewModel extends ChangeNotifier {
 
   static const simulatedKmh = 45.0;
   static const _simTick = Duration(milliseconds: 500);
-  static const _leanTrackMinMs = 3.0; // only count lean while moving, about 10 km/h
+  static const _leanTrackMinMs =
+      3.0; // only count lean while moving, about 10 km/h
 
   AppSettings get settings => _settings.settings;
 
@@ -85,11 +86,14 @@ class CockpitViewModel extends ChangeNotifier {
   Ride? _savedRide;
 
   /// Current speed in km/h, or null while there is no trustworthy fix.
-  double? get speedKmh => _recorder.speed == null ? null : _recorder.speed! * 3.6;
+  double? get speedKmh =>
+      _recorder.speed == null ? null : _recorder.speed! * 3.6;
   double get distanceKm => _recorder.distanceM / 1000;
   Duration get moving => _recorder.moving;
   double get topKmh => _recorder.topSpeed * 3.6;
-  double get averageKmh => moving.inMilliseconds == 0 ? 0 : distanceKm / (moving.inMilliseconds / 3600000);
+  double get averageKmh => moving.inMilliseconds == 0
+      ? 0
+      : distanceKm / (moving.inMilliseconds / 3600000);
   bool get paused => _recorder.paused;
   LatLng? get position => _recorder.position;
 
@@ -111,7 +115,9 @@ class CockpitViewModel extends ChangeNotifier {
     GpsState.good => null,
   };
 
-  bool get canOpenSettings => (_recorder.gps == GpsState.denied && !_needsLocationRationale) || _recorder.gps == GpsState.off;
+  bool get canOpenSettings =>
+      (_recorder.gps == GpsState.denied && !_needsLocationRationale) ||
+      _recorder.gps == GpsState.off;
 
   // Safety
 
@@ -157,15 +163,22 @@ class CockpitViewModel extends ChangeNotifier {
       at = pointAlong(path.points, path.cumulative, _simAlong);
       if (_simAlong >= path.lengthM) speed = 0;
     } else {
-      final from = _simAt ?? _recorder.position ?? _sensors.lastFix?.point ?? kathmandu;
+      final from =
+          _simAt ?? _recorder.position ?? _sensors.lastFix?.point ?? kathmandu;
       _simHeading += 0.015;
       at = LatLng(
         from.latitude + step * math.cos(_simHeading) / 111320,
-        from.longitude + step * math.sin(_simHeading) / (111320 * math.cos(from.latitude * math.pi / 180)),
+        from.longitude +
+            step *
+                math.sin(_simHeading) /
+                (111320 * math.cos(from.latitude * math.pi / 180)),
       );
     }
     _simAt = at;
-    _onFix(Fix(point: at, time: _simTime, accuracyM: 5, speed: speed), simulated: true);
+    _onFix(
+      Fix(point: at, time: _simTime, accuracyM: 5, speed: speed),
+      simulated: true,
+    );
   }
 
   // Guidance
@@ -190,9 +203,15 @@ class CockpitViewModel extends ChangeNotifier {
   static const _turnAlertM = 60.0;
 
   /// The next turn, while guiding.
-  Upcoming? get upcoming => _route == null || _fix == null || _arrived ? null : nextInstruction(_route!, _fix!.alongM);
-  double get remainingM => _route == null ? 0 : (_fix == null ? _route!.lengthM : remainingOn(_route!, _fix!.alongM));
-  double get remainingS => _route == null ? 0 : _route!.durationS * remainingM / math.max(_route!.lengthM, 1);
+  Upcoming? get upcoming => _route == null || _fix == null || _arrived
+      ? null
+      : nextInstruction(_route!, _fix!.alongM);
+  double get remainingM => _route == null
+      ? 0
+      : (_fix == null ? _route!.lengthM : remainingOn(_route!, _fix!.alongM));
+  double get remainingS => _route == null
+      ? 0
+      : _route!.durationS * remainingM / math.max(_route!.lengthM, 1);
 
   /// The part of the route still ahead.
   List<LatLng> get routeAhead {
@@ -211,7 +230,8 @@ class CockpitViewModel extends ChangeNotifier {
 
   void _guide(LatLng position) {
     final prev = _previous;
-    if (prev != null && haversine(prev, position) > 3) _course = bearing(prev, position);
+    if (prev != null && haversine(prev, position) > 3)
+      _course = bearing(prev, position);
     _previous = position;
 
     final route = _route;
@@ -221,21 +241,27 @@ class CockpitViewModel extends ChangeNotifier {
     _fix = at;
     if (_arrived) return;
 
-    if (haversine(position, destination) < _arriveM || remainingOn(route, at.alongM) < _arriveM) {
+    if (haversine(position, destination) < _arriveM ||
+        remainingOn(route, at.alongM) < _arriveM) {
       _arrived = true;
       unawaited(HapticFeedback.heavyImpact());
       return;
     }
 
     final next = nextInstruction(route, at.alongM);
-    if (next != null && next.distanceM < _turnAlertM && _alertedOffset != next.instruction.offsetM) {
+    if (next != null &&
+        next.distanceM < _turnAlertM &&
+        _alertedOffset != next.instruction.offsetM) {
       _alertedOffset = next.instruction.offsetM;
       unawaited(HapticFeedback.heavyImpact());
     }
 
-    _offRouteFixes = gps == GpsState.good && at.offRouteM > _offRouteM ? _offRouteFixes + 1 : 0;
+    _offRouteFixes = gps == GpsState.good && at.offRouteM > _offRouteM
+        ? _offRouteFixes + 1
+        : 0;
     final now = DateTime.now();
-    final due = _lastReroute == null || now.difference(_lastReroute!) > _rerouteEvery;
+    final due =
+        _lastReroute == null || now.difference(_lastReroute!) > _rerouteEvery;
     if (_offRouteFixes >= _offRouteFixesNeeded && !_rerouting && due) {
       _offRouteFixes = 0;
       _lastReroute = now;
@@ -247,7 +273,12 @@ class CockpitViewModel extends ChangeNotifier {
     _rerouting = true;
     notifyListeners();
     try {
-      _route = await _routes.reroute(from, to, trip!.style, headingDeg: _course);
+      _route = await _routes.reroute(
+        from,
+        to,
+        trip!.style,
+        headingDeg: _course,
+      );
       _fix = null;
       _alertedOffset = null;
     } on Exception {
@@ -275,7 +306,11 @@ class CockpitViewModel extends ChangeNotifier {
         _lean.add(sample.gx, sample.gy, sample.gz);
         if (settings.crashDetection &&
             !_crashSuspected &&
-            _crash.motion(userAcceleration: sample.userAcceleration, lean: _lean.lean, now: DateTime.now())) {
+            _crash.motion(
+              userAcceleration: sample.userAcceleration,
+              lean: _lean.lean,
+              now: DateTime.now(),
+            )) {
           _crashSuspected = true;
           unawaited(HapticFeedback.heavyImpact());
           notifyListeners();
@@ -304,10 +339,15 @@ class CockpitViewModel extends ChangeNotifier {
     );
   }
 
-  Future<void> _applyAccess(LocationAccess access, {required bool afterPrompt}) async {
+  Future<void> _applyAccess(
+    LocationAccess access, {
+    required bool afterPrompt,
+  }) async {
     if (_finished) return;
     if (access != LocationAccess.granted) {
-      _recorder.gps = access == LocationAccess.off ? GpsState.off : GpsState.denied;
+      _recorder.gps = access == LocationAccess.off
+          ? GpsState.off
+          : GpsState.denied;
       _needsLocationRationale = access == LocationAccess.denied && !afterPrompt;
       _permanentlyDenied = access == LocationAccess.deniedForever;
       notifyListeners();
@@ -337,11 +377,15 @@ class CockpitViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> openLocationSettings() => _sensors.openSettings(locationServices: _recorder.gps == GpsState.off);
+  Future<void> openLocationSettings() =>
+      _sensors.openSettings(locationServices: _recorder.gps == GpsState.off);
 
   void _onFix(Fix fix, {bool simulated = false}) {
     if (_finished) return;
-    _recorder.add(fix, lean: _motionAvailable && !simulated ? _lean.lean : null);
+    _recorder.add(
+      fix,
+      lean: _motionAvailable && !simulated ? _lean.lean : null,
+    );
     _crash.speed(_recorder.speed, DateTime.now());
     final speed = _recorder.speed ?? 0;
     // Lean below walking pace is the bike being wheeled or parked, not a corner.
@@ -408,15 +452,25 @@ class CockpitViewModel extends ChangeNotifier {
     _savedRide = ride;
     final points = List.of(_recorder.points);
     _rides.add(ride, points);
-    if (destination == null && points.length > 1) unawaited(_name(ride.id, points));
+    if (destination == null && points.length > 1)
+      unawaited(_name(ride.id, points));
     return ride;
   }
 
   Future<void> _name(String id, List<RoutePoint> points) async {
-    final start = await _places.describe(LatLng(points.first.lat, points.first.lon));
-    final end = await _places.describe(LatLng(points.last.lat, points.last.lon));
+    final start = await _places.describe(
+      LatLng(points.first.lat, points.first.lon),
+    );
+    final end = await _places.describe(
+      LatLng(points.last.lat, points.last.lon),
+    );
     if (start == null || end == null) return;
-    _rides.rename(id, start.name == end.name ? 'Around ${start.name}' : '${start.name} to ${end.name}');
+    _rides.rename(
+      id,
+      start.name == end.name
+          ? 'Around ${start.name}'
+          : '${start.name} to ${end.name}',
+    );
   }
 
   @override

@@ -28,8 +28,10 @@ class CockpitScreen extends StatefulWidget {
   final Trip? trip;
 
   /// Presented as a full-screen ride session.
-  static Route<void> route({Trip? trip}) =>
-      MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => CockpitScreen(trip: trip));
+  static Route<void> route({Trip? trip}) => MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => CockpitScreen(trip: trip),
+  );
 
   @override
   State<CockpitScreen> createState() => _CockpitScreenState();
@@ -97,15 +99,25 @@ class CockpitView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      CircleIconButton(icon: Icons.close, label: 'End ride', onPressed: () => _confirmFinish(context)),
+                      CircleIconButton(
+                        icon: Icons.close,
+                        label: 'End ride',
+                        onPressed: () => _confirmFinish(context),
+                      ),
                       const Spacer(),
                       _RecordingPill(elapsed: vm.elapsed, paused: vm.paused),
                       const Spacer(),
-                      CircleIconButton(icon: Icons.tune, label: 'Ride options', onPressed: () => _options(context)),
+                      CircleIconButton(
+                        icon: Icons.tune,
+                        label: 'Ride options',
+                        onPressed: () => _options(context),
+                      ),
                     ],
                   ),
                   if (vm.gpsMessage != null &&
-                      (vm.needsLocationRationale || vm.canOpenSettings || !(guiding && vm.position == null))) ...[
+                      (vm.needsLocationRationale ||
+                          vm.canOpenSettings ||
+                          !(guiding && vm.position == null))) ...[
                     const SizedBox(height: Spacing.sm),
                     _GpsNotice(viewModel: vm),
                   ],
@@ -128,14 +140,22 @@ class CockpitView extends StatelessWidget {
                         ),
                         StatTile(
                           label: 'Arrive',
-                          value: formatTime(DateTime.now().add(Duration(seconds: vm.remainingS.round()))),
+                          value: formatTime(
+                            DateTime.now().add(
+                              Duration(seconds: vm.remainingS.round()),
+                            ),
+                          ),
                         ),
                         StatTile(
                           label: 'Ridden',
                           value: formatDistance(vm.distanceKm, units),
                           unit: distanceUnit(units),
                         ),
-                        StatTile(label: 'Top', value: formatSpeed(vm.topKmh, units), unit: speedUnit(units)),
+                        StatTile(
+                          label: 'Top',
+                          value: formatSpeed(vm.topKmh, units),
+                          unit: speedUnit(units),
+                        ),
                       ],
                     ),
                   ] else ...[
@@ -152,9 +172,20 @@ class CockpitView extends StatelessWidget {
                           value: formatDistance(vm.distanceKm, units),
                           unit: distanceUnit(units),
                         ),
-                        StatTile(label: 'Moving', value: formatClock(vm.moving)),
-                        StatTile(label: 'Average', value: formatSpeed(vm.averageKmh, units), unit: speedUnit(units)),
-                        StatTile(label: 'Top', value: formatSpeed(vm.topKmh, units), unit: speedUnit(units)),
+                        StatTile(
+                          label: 'Moving',
+                          value: formatClock(vm.moving),
+                        ),
+                        StatTile(
+                          label: 'Average',
+                          value: formatSpeed(vm.averageKmh, units),
+                          unit: speedUnit(units),
+                        ),
+                        StatTile(
+                          label: 'Top',
+                          value: formatSpeed(vm.topKmh, units),
+                          unit: speedUnit(units),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -166,9 +197,15 @@ class CockpitView extends StatelessWidget {
                       if (vm.settings.developerMode) ...[
                         Expanded(
                           child: _PillButton(
-                            label: vm.simulating ? 'Sim ${CockpitViewModel.simulatedKmh.round()}' : 'Simulate',
-                            background: vm.simulating ? AppColors.accent : AppColors.tertiaryFill,
-                            foreground: vm.simulating ? AppColors.onAccent : AppColors.label,
+                            label: vm.simulating
+                                ? 'Sim ${CockpitViewModel.simulatedKmh.round()}'
+                                : 'Simulate',
+                            background: vm.simulating
+                                ? AppColors.accent
+                                : AppColors.tertiaryFill,
+                            foreground: vm.simulating
+                                ? AppColors.onAccent
+                                : AppColors.label,
                             onPressed: vm.toggleSimulation,
                           ),
                         ),
@@ -186,7 +223,9 @@ class CockpitView extends StatelessWidget {
                       Expanded(
                         child: _PillButton(
                           label: vm.arrived ? 'Finish' : 'End Ride',
-                          background: vm.arrived ? AppColors.green : AppColors.red,
+                          background: vm.arrived
+                              ? AppColors.green
+                              : AppColors.red,
                           foreground: AppColors.onAccent,
                           onPressed: () => _finish(context),
                         ),
@@ -225,8 +264,12 @@ class CockpitView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(viewModel.arrived ? 'You’ve arrived' : 'Finish ride?'),
-              subtitle: const Text('Save this ride to your history, or discard it.'),
+              title: Text(
+                viewModel.arrived ? 'You’ve arrived' : 'Finish ride?',
+              ),
+              subtitle: const Text(
+                'Save this ride to your history, or discard it.',
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.save_outlined),
@@ -247,7 +290,10 @@ class CockpitView extends StatelessWidget {
                 Navigator.of(context).pop();
               },
             ),
-            ListTile(title: const Text('Keep Riding'), onTap: () => Navigator.pop(sheet)),
+            ListTile(
+              title: const Text('Keep Riding'),
+              onTap: () => Navigator.pop(sheet),
+            ),
           ],
         ),
       ),
@@ -277,7 +323,10 @@ class CockpitView extends StatelessWidget {
                 viewModel.togglePause();
               },
             ),
-            ListTile(title: const Text('Cancel'), onTap: () => Navigator.pop(sheet)),
+            ListTile(
+              title: const Text('Cancel'),
+              onTap: () => Navigator.pop(sheet),
+            ),
           ],
         ),
       ),
@@ -296,10 +345,17 @@ class _GpsNotice extends StatelessWidget {
     if (vm.needsLocationRationale) {
       return InsetCard(
         radius: Radii.card,
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.md,
+          vertical: Spacing.sm,
+        ),
         child: Row(
           children: [
-            Icon(Icons.location_on_outlined, size: 18, color: context.resolve(AppColors.accent)),
+            Icon(
+              Icons.location_on_outlined,
+              size: 18,
+              color: context.resolve(AppColors.accent),
+            ),
             const SizedBox(width: Spacing.sm),
             const Expanded(
               child: AppText(
@@ -310,7 +366,9 @@ class _GpsNotice extends StatelessWidget {
               ),
             ),
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.only(left: Spacing.sm)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.only(left: Spacing.sm),
+              ),
               onPressed: vm.requestLocationAccess,
               child: const Text('Allow Location'),
             ),
@@ -321,10 +379,17 @@ class _GpsNotice extends StatelessWidget {
     if (vm.canOpenSettings) {
       return InsetCard(
         radius: Radii.card,
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.md, vertical: Spacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.md,
+          vertical: Spacing.sm,
+        ),
         child: Row(
           children: [
-            Icon(Icons.location_disabled, size: 18, color: context.resolve(AppColors.orange)),
+            Icon(
+              Icons.location_disabled,
+              size: 18,
+              color: context.resolve(AppColors.orange),
+            ),
             const SizedBox(width: Spacing.sm),
             Expanded(
               child: AppText(
@@ -337,7 +402,9 @@ class _GpsNotice extends StatelessWidget {
               ),
             ),
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.only(left: Spacing.sm)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.only(left: Spacing.sm),
+              ),
               onPressed: vm.openLocationSettings,
               child: const Text('Open Settings'),
             ),
@@ -348,9 +415,17 @@ class _GpsNotice extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.location_disabled, size: 18, color: context.resolve(AppColors.orange)),
+        Icon(
+          Icons.location_disabled,
+          size: 18,
+          color: context.resolve(AppColors.orange),
+        ),
         const SizedBox(width: 6),
-        AppText(vm.gpsMessage!, style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+        AppText(
+          vm.gpsMessage!,
+          style: TextStyles.subheadline,
+          color: AppColors.secondaryLabel,
+        ),
       ],
     );
   }
@@ -365,7 +440,11 @@ class _BackgroundNotice extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.lock_outline, size: 18, color: context.resolve(AppColors.orange)),
+        Icon(
+          Icons.lock_outline,
+          size: 18,
+          color: context.resolve(AppColors.orange),
+        ),
         const SizedBox(width: 6),
         const Expanded(
           child: AppText(
@@ -376,7 +455,9 @@ class _BackgroundNotice extends StatelessWidget {
           ),
         ),
         TextButton(
-          style: TextButton.styleFrom(padding: const EdgeInsets.only(left: Spacing.sm)),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.only(left: Spacing.sm),
+          ),
           onPressed: () => AppScope.of(context).sensors.openSettings(),
           child: const Text('Settings'),
         ),
@@ -396,7 +477,9 @@ class _BigSpeed extends StatelessWidget {
     final speed = speedKmh;
     return FittedBox(
       child: Semantics(
-        label: speed == null ? 'No speed yet' : '${formatSpeed(speed, units)} ${speedUnit(units)}',
+        label: speed == null
+            ? 'No speed yet'
+            : '${formatSpeed(speed, units)} ${speedUnit(units)}',
         excludeSemantics: true,
         child: Column(
           children: [
@@ -408,10 +491,16 @@ class _BigSpeed extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 letterSpacing: -5,
                 fontFeatures: TextStyles.tabular,
-                color: context.resolve(speed == null ? AppColors.tertiaryLabel : AppColors.label),
+                color: context.resolve(
+                  speed == null ? AppColors.tertiaryLabel : AppColors.label,
+                ),
               ),
             ),
-            AppText(speedUnit(units), style: TextStyles.title3, color: AppColors.secondaryLabel),
+            AppText(
+              speedUnit(units),
+              style: TextStyles.title3,
+              color: AppColors.secondaryLabel,
+            ),
           ],
         ),
       ),
@@ -446,10 +535,16 @@ class _SpeedAndLean extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   letterSpacing: -2,
                   fontFeatures: TextStyles.tabular,
-                  color: context.resolve(speed == null ? AppColors.tertiaryLabel : AppColors.label),
+                  color: context.resolve(
+                    speed == null ? AppColors.tertiaryLabel : AppColors.label,
+                  ),
                 ),
               ),
-              AppText(speedUnit(units), style: TextStyles.subheadline, color: AppColors.secondaryLabel),
+              AppText(
+                speedUnit(units),
+                style: TextStyles.subheadline,
+                color: AppColors.secondaryLabel,
+              ),
             ],
           ),
           const SizedBox(width: Spacing.lg),
@@ -460,9 +555,18 @@ class _SpeedAndLean extends StatelessWidget {
                 Row(
                   children: [
                     const Expanded(
-                      child: AppText('Lean', style: TextStyles.footnote, color: AppColors.secondaryLabel),
+                      child: AppText(
+                        'Lean',
+                        style: TextStyles.footnote,
+                        color: AppColors.secondaryLabel,
+                      ),
                     ),
-                    AppText(formatLean(vm.lean), style: TextStyles.headline, color: AppColors.orange, tabular: true),
+                    AppText(
+                      formatLean(vm.lean),
+                      style: TextStyles.headline,
+                      color: AppColors.orange,
+                      tabular: true,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -508,7 +612,8 @@ class _GuidedMapState extends State<_GuidedMap> {
   void _follow() {
     final vm = widget.viewModel;
     final position = vm.position;
-    if (!_ready || !_following || position == null || position == _shown) return;
+    if (!_ready || !_following || position == null || position == _shown)
+      return;
     _shown = position;
     _controller.moveAndRotate(position, 17, -(vm.heading ?? 0));
   }
@@ -528,14 +633,17 @@ class _GuidedMapState extends State<_GuidedMap> {
             child: OsmMap(
               controller: _controller,
               options: MapOptions(
-                initialCenter: vm.position ?? (trip.route.points.firstOrNull ?? trip.destination),
+                initialCenter:
+                    vm.position ??
+                    (trip.route.points.firstOrNull ?? trip.destination),
                 initialZoom: 16,
                 onMapReady: () {
                   _ready = true;
                   _follow();
                 },
                 onPositionChanged: (camera, hasGesture) {
-                  if (hasGesture && _following) setState(() => _following = false);
+                  if (hasGesture && _following)
+                    setState(() => _following = false);
                 },
               ),
               children: [
@@ -543,7 +651,8 @@ class _GuidedMapState extends State<_GuidedMap> {
                 MarkerLayer(
                   markers: [
                     flagMarker(context, trip.destination),
-                    if (vm.position != null) youMarker(context, vm.position!, heading: vm.heading),
+                    if (vm.position != null)
+                      youMarker(context, vm.position!, heading: vm.heading),
                   ],
                 ),
               ],
@@ -621,7 +730,9 @@ class _TurnBanner extends StatelessWidget {
       icon = maneuverIcon(upcoming.instruction.maneuver);
       final d = formatNavDistance(upcoming.distanceM, vm.settings.units);
       title = '${d.value} ${d.unit}';
-      detail = upcoming.instruction.message.isEmpty ? null : upcoming.instruction.message;
+      detail = upcoming.instruction.message.isEmpty
+          ? null
+          : upcoming.instruction.message;
       accented = true;
     } else {
       icon = Icons.north;
@@ -629,8 +740,13 @@ class _TurnBanner extends StatelessWidget {
     }
     final then = upcoming?.then;
     final showThen =
-        accented && !vm.arrived && then != null && then.offsetM - upcoming!.instruction.offsetM < _thenWithinM;
-    final ink = accented ? context.resolve(AppColors.onAccent) : context.resolve(AppColors.label);
+        accented &&
+        !vm.arrived &&
+        then != null &&
+        then.offsetM - upcoming!.instruction.offsetM < _thenWithinM;
+    final ink = accented
+        ? context.resolve(AppColors.onAccent)
+        : context.resolve(AppColors.label);
     final soft = accented
         ? context.resolve(AppColors.onAccent).withValues(alpha: 0.85)
         : context.resolve(AppColors.secondaryLabel);
@@ -645,7 +761,13 @@ class _TurnBanner extends StatelessWidget {
               ? context.resolve(AppColors.accent)
               : context.resolve(AppColors.background).withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(18),
-          boxShadow: const [BoxShadow(color: Color(0x2E000000), blurRadius: 18, offset: Offset(0, 4))],
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2E000000),
+              blurRadius: 18,
+              offset: Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -688,7 +810,10 @@ class _TurnBanner extends StatelessWidget {
             if (showThen)
               Container(
                 color: context.resolve(AppColors.label),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 7,
+                ),
                 child: Row(
                   children: [
                     AppText(
@@ -698,7 +823,11 @@ class _TurnBanner extends StatelessWidget {
                       color: AppColors.background,
                     ),
                     const SizedBox(width: Spacing.sm),
-                    Icon(maneuverIcon(then.maneuver), size: 17, color: context.resolve(AppColors.background)),
+                    Icon(
+                      maneuverIcon(then.maneuver),
+                      size: 17,
+                      color: context.resolve(AppColors.background),
+                    ),
                   ],
                 ),
               ),
@@ -721,7 +850,8 @@ class _BikeCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (vm.settings.speedEffects && !vm.paused) _SpeedStreaks(speedKmh: vm.speedKmh ?? 0),
+          if (vm.settings.speedEffects && !vm.paused)
+            _SpeedStreaks(speedKmh: vm.speedKmh ?? 0),
           Center(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.md),
@@ -738,9 +868,17 @@ class _BikeCard extends StatelessWidget {
               top: 12,
               child: Row(
                 children: [
-                  Icon(Icons.shield_outlined, size: 14, color: context.resolve(AppColors.green)),
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 14,
+                    color: context.resolve(AppColors.green),
+                  ),
                   const SizedBox(width: Spacing.xs),
-                  const AppText('Crash detection on', style: TextStyles.footnote, color: AppColors.secondaryLabel),
+                  const AppText(
+                    'Crash detection on',
+                    style: TextStyles.footnote,
+                    color: AppColors.secondaryLabel,
+                  ),
                 ],
               ),
             ),
@@ -771,11 +909,17 @@ class _RecordingPill extends StatelessWidget {
               height: 8,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: context.resolve(paused ? AppColors.secondaryLabel : AppColors.red),
+                color: context.resolve(
+                  paused ? AppColors.secondaryLabel : AppColors.red,
+                ),
               ),
             ),
             const SizedBox(width: Spacing.sm),
-            AppText(paused ? 'Paused' : formatClock(elapsed), style: TextStyles.headline, tabular: true),
+            AppText(
+              paused ? 'Paused' : formatClock(elapsed),
+              style: TextStyles.headline,
+              tabular: true,
+            ),
           ],
         ),
       ),
@@ -797,7 +941,9 @@ class _LeanMeter extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: AppText('Lean', style: TextStyles.headline)),
+              const Expanded(
+                child: AppText('Lean', style: TextStyles.headline),
+              ),
               AppText(
                 available ? formatLean(lean) : 'No motion sensor',
                 style: TextStyles.headline,
@@ -812,9 +958,21 @@ class _LeanMeter extends StatelessWidget {
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              AppText('45° L', style: TextStyles.caption2, color: AppColors.tertiaryLabel),
-              AppText('0°', style: TextStyles.caption2, color: AppColors.tertiaryLabel),
-              AppText('45° R', style: TextStyles.caption2, color: AppColors.tertiaryLabel),
+              AppText(
+                '45° L',
+                style: TextStyles.caption2,
+                color: AppColors.tertiaryLabel,
+              ),
+              AppText(
+                '0°',
+                style: TextStyles.caption2,
+                color: AppColors.tertiaryLabel,
+              ),
+              AppText(
+                '45° R',
+                style: TextStyles.caption2,
+                color: AppColors.tertiaryLabel,
+              ),
             ],
           ),
         ],
@@ -850,7 +1008,10 @@ class _LeanBar extends StatelessWidget {
                 left: half - 1,
                 top: 0,
                 bottom: 0,
-                child: Container(width: 2, color: context.resolve(AppColors.tertiaryLabel)),
+                child: Container(
+                  width: 2,
+                  color: context.resolve(AppColors.tertiaryLabel),
+                ),
               ),
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 200),
@@ -860,7 +1021,10 @@ class _LeanBar extends StatelessWidget {
                 top: 0,
                 bottom: 0,
                 child: Container(
-                  decoration: BoxDecoration(color: orange, borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(
+                    color: orange,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
             ],
@@ -872,7 +1036,12 @@ class _LeanBar extends StatelessWidget {
 }
 
 class _PillButton extends StatelessWidget {
-  const _PillButton({required this.label, required this.background, required this.foreground, required this.onPressed});
+  const _PillButton({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onPressed,
+  });
 
   final String label;
   final Color background;
@@ -890,7 +1059,11 @@ class _PillButton extends StatelessWidget {
         shape: const StadiumBorder(),
       ),
       onPressed: onPressed,
-      child: Text(label, maxLines: 1, style: TextStyles.headline.copyWith(color: context.resolve(foreground))),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyles.headline.copyWith(color: context.resolve(foreground)),
+      ),
     );
   }
 }
@@ -905,9 +1078,12 @@ class _SpeedStreaks extends StatefulWidget {
   State<_SpeedStreaks> createState() => _SpeedStreaksState();
 }
 
-class _SpeedStreaksState extends State<_SpeedStreaks> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))
-    ..repeat();
+class _SpeedStreaksState extends State<_SpeedStreaks>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  )..repeat();
 
   @override
   void dispose() {
@@ -923,14 +1099,22 @@ class _SpeedStreaksState extends State<_SpeedStreaks> with SingleTickerProviderS
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) => CustomPaint(
-        painter: _StreakPainter(progress: _controller.value, speedKmh: widget.speedKmh, color: color),
+        painter: _StreakPainter(
+          progress: _controller.value,
+          speedKmh: widget.speedKmh,
+          color: color,
+        ),
       ),
     );
   }
 }
 
 class _StreakPainter extends CustomPainter {
-  _StreakPainter({required this.progress, required this.speedKmh, required this.color});
+  _StreakPainter({
+    required this.progress,
+    required this.speedKmh,
+    required this.color,
+  });
 
   final double progress;
   final double speedKmh;
@@ -949,11 +1133,13 @@ class _StreakPainter extends CustomPainter {
       final seed = (i * 0.618) % 1;
       final y = size.height * (0.15 + 0.7 * ((i * 0.37) % 1));
       final length = 30 + 60 * strength * seed;
-      final x = size.width - ((progress * pace + seed) % 1) * (size.width + length);
+      final x =
+          size.width - ((progress * pace + seed) % 1) * (size.width + length);
       canvas.drawLine(Offset(x, y), Offset(x + length, y), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_StreakPainter old) => old.progress != progress || old.speedKmh != speedKmh;
+  bool shouldRepaint(_StreakPainter old) =>
+      old.progress != progress || old.speedKmh != speedKmh;
 }

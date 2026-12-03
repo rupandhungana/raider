@@ -29,7 +29,8 @@ class Stop {
 
 /// Stops within 150 m of each other, grouped and ranked by time lost.
 class Chokepoint {
-  Chokepoint(this.point, this.seconds, this.times, {List<Stop>? stops}) : stops = stops ?? const [];
+  Chokepoint(this.point, this.seconds, this.times, {List<Stop>? stops})
+    : stops = stops ?? const [];
 
   final LatLng point;
   double seconds;
@@ -117,14 +118,17 @@ class RideAnalysis {
   double get topKmh => rides.fold(0, (s, r) => math.max(s, r.ride.topKmh));
   int get hardBrakes => rides.fold(0, (s, r) => s + r.hardBrakes);
   int get hardLaunches => rides.fold(0, (s, r) => s + r.hardLaunches);
-  int get maxLeanLeft => rides.fold(0, (s, r) => math.max(s, r.ride.maxLeanLeft));
-  int get maxLeanRight => rides.fold(0, (s, r) => math.max(s, r.ride.maxLeanRight));
+  int get maxLeanLeft =>
+      rides.fold(0, (s, r) => math.max(s, r.ride.maxLeanLeft));
+  int get maxLeanRight =>
+      rides.fold(0, (s, r) => math.max(s, r.ride.maxLeanRight));
 }
 
 /// Moving speed over a group of rides: total distance over total moving time.
 double? _speedOf(List<RideStats> group) {
   final km = group.fold<double>(0, (s, r) => s + r.ride.distanceKm);
-  final seconds = group.fold<int>(0, (s, r) => s + r.ride.moving.inMilliseconds) / 1000;
+  final seconds =
+      group.fold<int>(0, (s, r) => s + r.ride.moving.inMilliseconds) / 1000;
   return seconds > 0 ? km / (seconds / 3600) : null;
 }
 
@@ -132,11 +136,15 @@ String? _exclusionReason(Ride ride, List<RoutePoint> points) {
   if (points.isEmpty) return 'No GPS points';
   final moving = points.where((p) => p.speedKmh > 3).toList();
   final simulated =
-      moving.isNotEmpty && moving.where((p) => p.speedKmh >= 44 && p.speedKmh <= 46).length / moving.length > 0.8;
+      moving.isNotEmpty &&
+      moving.where((p) => p.speedKmh >= 44 && p.speedKmh <= 46).length /
+              moving.length >
+          0.8;
   if (simulated) return 'Simulated ride';
   if (ride.distanceKm < 0.5) return 'Under 0.5 km (test)';
   if (ride.topKmh > 160) return 'Impossible top speed (GPS glitch)';
-  if (math.max(ride.maxLeanLeft, ride.maxLeanRight) > 70) return 'Impossible lean (sensor glitch)';
+  if (math.max(ride.maxLeanLeft, ride.maxLeanRight) > 70)
+    return 'Impossible lean (sensor glitch)';
   return null;
 }
 
@@ -150,13 +158,22 @@ List<RoutePoint> _dropJumps(List<RoutePoint> points) {
       continue;
     }
     final seconds = math.max((p.time - prev.time) / 1000, 0.1);
-    if (haversine(LatLng(prev.lat, prev.lon), LatLng(p.lat, p.lon)) / seconds * 3.6 <= 160) out.add(p);
+    if (haversine(LatLng(prev.lat, prev.lon), LatLng(p.lat, p.lon)) /
+            seconds *
+            3.6 <=
+        160)
+      out.add(p);
   }
   return out;
 }
 
 /// Runs of consecutive fixes at or above [minKmh] and below [maxKmh] lasting [minSeconds].
-List<Stop> _runs(List<RoutePoint> pts, double minKmh, double maxKmh, double minSeconds) {
+List<Stop> _runs(
+  List<RoutePoint> pts,
+  double minKmh,
+  double maxKmh,
+  double minSeconds,
+) {
   final found = <Stop>[];
   bool inside(RoutePoint p) => p.speedKmh >= minKmh && p.speedKmh < maxKmh;
   var i = 0;
@@ -170,12 +187,17 @@ List<Stop> _runs(List<RoutePoint> pts, double minKmh, double maxKmh, double minS
       j++;
     }
     final seconds = (pts[j].time - pts[i].time) / 1000;
-    final clear = pts[i].time > pts.first.time + _edgeMs && pts[j].time < pts.last.time - _edgeMs;
+    final clear =
+        pts[i].time > pts.first.time + _edgeMs &&
+        pts[j].time < pts.last.time - _edgeMs;
     if (seconds >= minSeconds && clear) {
       final run = pts.sublist(i, j + 1);
       found.add(
         Stop(
-          LatLng(run.fold<double>(0, (s, p) => s + p.lat) / run.length, run.fold<double>(0, (s, p) => s + p.lon) / run.length),
+          LatLng(
+            run.fold<double>(0, (s, p) => s + p.lat) / run.length,
+            run.fold<double>(0, (s, p) => s + p.lon) / run.length,
+          ),
           seconds,
           DateTime.fromMillisecondsSinceEpoch(pts[i].time),
         ),
@@ -204,7 +226,10 @@ List<Stop> _runs(List<RoutePoint> pts, double minKmh, double maxKmh, double minS
 }
 
 /// Analyses every ride whose track [pointsFor] returns.
-RideAnalysis analyseRides(List<Ride> rides, List<RoutePoint> Function(String id) pointsFor) {
+RideAnalysis analyseRides(
+  List<Ride> rides,
+  List<RoutePoint> Function(String id) pointsFor,
+) {
   final kept = <RideStats>[];
   final excluded = <ExcludedRide>[];
   for (final ride in rides) {
@@ -239,15 +264,24 @@ RideAnalysis analyseRides(List<Ride> rides, List<RoutePoint> Function(String id)
       ('Night', '8 PM to 12 AM', 20, 24),
     ])
       () {
-        final group = kept.where((r) => _hourOf(r.ride.startedAt) >= from && _hourOf(r.ride.startedAt) < to).toList();
+        final group = kept
+            .where(
+              (r) =>
+                  _hourOf(r.ride.startedAt) >= from &&
+                  _hourOf(r.ride.startedAt) < to,
+            )
+            .toList();
         return TimeBand(label, hours, group.length, _speedOf(group));
       }(),
   ];
 
   final spots = <Chokepoint>[];
-  final stops = kept.expand((r) => r.stops).toList()..sort((a, b) => b.seconds.compareTo(a.seconds));
+  final stops = kept.expand((r) => r.stops).toList()
+    ..sort((a, b) => b.seconds.compareTo(a.seconds));
   for (final stop in stops) {
-    final near = spots.where((s) => haversine(s.point, stop.point) < _hotspotM).firstOrNull;
+    final near = spots
+        .where((s) => haversine(s.point, stop.point) < _hotspotM)
+        .firstOrNull;
     if (near != null) {
       near.seconds += stop.seconds;
       near.times.add(stop.at);
@@ -258,12 +292,16 @@ RideAnalysis analyseRides(List<Ride> rides, List<RoutePoint> Function(String id)
   }
   spots.sort((a, b) => b.seconds.compareTo(a.seconds));
 
-  final crawls = kept.expand((r) => r.crawls).toList()..sort((a, b) => b.seconds.compareTo(a.seconds));
+  final crawls = kept.expand((r) => r.crawls).toList()
+    ..sort((a, b) => b.seconds.compareTo(a.seconds));
 
   final histogram = List<double>.filled(12, 0);
   for (final r in kept) {
     for (var k = 1; k < r.points.length; k++) {
-      final dt = math.min((r.points[k].time - r.points[k - 1].time) / 1000, 5.0);
+      final dt = math.min(
+        (r.points[k].time - r.points[k - 1].time) / 1000,
+        5.0,
+      );
       histogram[math.min(11, r.points[k].speedKmh ~/ 10)] += dt;
     }
   }
@@ -305,21 +343,33 @@ bool matchesHourRange(DateTime time, {int? startHour, int? endHour}) {
 
 /// Filters [chokepoints] by stop timestamps in `[startHour, endHour)` and recomputes
 /// time lost for the matching stops, preserving place names and ranking by seconds lost.
-List<Chokepoint> filterChokepoints(List<Chokepoint> chokepoints, {int? startHour, int? endHour}) {
+List<Chokepoint> filterChokepoints(
+  List<Chokepoint> chokepoints, {
+  int? startHour,
+  int? endHour,
+}) {
   if (startHour == null || endHour == null) {
-    return List<Chokepoint>.from(chokepoints)..sort((a, b) => b.seconds.compareTo(a.seconds));
+    return List<Chokepoint>.from(chokepoints)
+      ..sort((a, b) => b.seconds.compareTo(a.seconds));
   }
   final filtered = <Chokepoint>[];
   for (final spot in chokepoints) {
     if (spot.stops.isNotEmpty) {
       final matchingStops = [
         for (final stop in spot.stops)
-          if (matchesHourRange(stop.at, startHour: startHour, endHour: endHour)) stop,
+          if (matchesHourRange(stop.at, startHour: startHour, endHour: endHour))
+            stop,
       ];
       if (matchingStops.isEmpty) continue;
-      final seconds = matchingStops.fold<double>(0, (sum, s) => sum + s.seconds);
+      final seconds = matchingStops.fold<double>(
+        0,
+        (sum, s) => sum + s.seconds,
+      );
       final times = [for (final s in matchingStops) s.at];
-      filtered.add(Chokepoint(spot.point, seconds, times, stops: matchingStops)..name = spot.name);
+      filtered.add(
+        Chokepoint(spot.point, seconds, times, stops: matchingStops)
+          ..name = spot.name,
+      );
       continue;
     }
 
@@ -328,8 +378,13 @@ List<Chokepoint> filterChokepoints(List<Chokepoint> chokepoints, {int? startHour
         if (matchesHourRange(at, startHour: startHour, endHour: endHour)) at,
     ];
     if (matchingTimes.isEmpty) continue;
-    final ratio = spot.times.isEmpty ? 0.0 : matchingTimes.length / spot.times.length;
-    filtered.add(Chokepoint(spot.point, spot.seconds * ratio, matchingTimes)..name = spot.name);
+    final ratio = spot.times.isEmpty
+        ? 0.0
+        : matchingTimes.length / spot.times.length;
+    filtered.add(
+      Chokepoint(spot.point, spot.seconds * ratio, matchingTimes)
+        ..name = spot.name,
+    );
   }
   filtered.sort((a, b) => b.seconds.compareTo(a.seconds));
   return filtered;

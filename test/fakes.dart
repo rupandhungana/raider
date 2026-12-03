@@ -74,7 +74,8 @@ class FakeLocationService implements LocationService {
   Future<Fix?> lastKnown() async => null;
 
   @override
-  Future<Fix> current() async => Fix(point: here, time: DateTime.now(), accuracyM: 10);
+  Future<Fix> current() async =>
+      Fix(point: here, time: DateTime.now(), accuracyM: 10);
 
   @override
   Future<void> openSettings({bool locationServices = false}) async {
@@ -110,13 +111,25 @@ http.Client fakeHttp() => MockClient((request) async {
             'geometry': {
               'coordinates': [85.3253, 27.6727],
             },
-            'properties': {'osm_type': 'W', 'osm_id': 1, 'name': 'Patan Durbar Square', 'city': 'Lalitpur', 'country': 'Nepal'},
+            'properties': {
+              'osm_type': 'W',
+              'osm_id': 1,
+              'name': 'Patan Durbar Square',
+              'city': 'Lalitpur',
+              'country': 'Nepal',
+            },
           },
           {
             'geometry': {
               'coordinates': [85.3620, 27.7215],
             },
-            'properties': {'osm_type': 'W', 'osm_id': 2, 'name': 'Boudhanath Stupa', 'city': 'Kathmandu', 'country': 'Nepal'},
+            'properties': {
+              'osm_type': 'W',
+              'osm_id': 2,
+              'name': 'Boudhanath Stupa',
+              'city': 'Kathmandu',
+              'country': 'Nepal',
+            },
           },
         ],
       }),
@@ -151,12 +164,26 @@ Map<String, Object?> valhallaTrip() => {
     'summary': {'length': 5.2, 'time': 1260},
     'legs': [
       {
-        'shape': encodePolyline6(const [LatLng(27.7172, 85.3240), LatLng(27.7000, 85.3240), LatLng(27.7000, 85.3260), LatLng(27.6727, 85.3253)]),
+        'shape': encodePolyline6(const [
+          LatLng(27.7172, 85.3240),
+          LatLng(27.7000, 85.3240),
+          LatLng(27.7000, 85.3260),
+          LatLng(27.6727, 85.3253),
+        ]),
         'maneuvers': [
           {'type': 1, 'instruction': 'Head south.', 'begin_shape_index': 0},
-          {'type': 15, 'instruction': 'Turn left onto Ring Road.', 'street_names': ['Ring Road'], 'begin_shape_index': 1},
+          {
+            'type': 15,
+            'instruction': 'Turn left onto Ring Road.',
+            'street_names': ['Ring Road'],
+            'begin_shape_index': 1,
+          },
           {'type': 10, 'instruction': 'Turn right.', 'begin_shape_index': 2},
-          {'type': 4, 'instruction': 'You have arrived at your destination.', 'begin_shape_index': 3},
+          {
+            'type': 4,
+            'instruction': 'You have arrived at your destination.',
+            'begin_shape_index': 3,
+          },
         ],
       },
     ],
@@ -186,11 +213,23 @@ String encodePolyline6(List<LatLng> points) {
 }
 
 /// A ride heading north from Kathmandu at a steady [kmh], one fix a second.
-List<RoutePoint> track({required DateTime start, int seconds = 600, double kmh = 30, double lat = 27.70, double lon = 85.32}) {
+List<RoutePoint> track({
+  required DateTime start,
+  int seconds = 600,
+  double kmh = 30,
+  double lat = 27.70,
+  double lon = 85.32,
+}) {
   final step = kmh / 3.6 / 111320;
   return [
     for (var i = 0; i <= seconds; i++)
-      RoutePoint(lat: lat + i * step, lon: lon, time: start.millisecondsSinceEpoch + i * 1000, speed: kmh / 3.6, lean: 0),
+      RoutePoint(
+        lat: lat + i * step,
+        lon: lon,
+        time: start.millisecondsSinceEpoch + i * 1000,
+        speed: kmh / 3.6,
+        lean: 0,
+      ),
   ];
 }
 

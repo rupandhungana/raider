@@ -1,0 +1,50 @@
+import 'dart:math' as math;
+
+/// Lean angle of a handlebar-mounted phone, in degrees (positive = leaning right).
+///
+/// Lean is the phone's rotation within its screen plane, measured from the
+/// direction of gravity. Gravity is the accelerometer reading minus the user
+/// acceleration the motion coprocessor separates out, so vibration and
+/// cornering force mostly drop away. Because it's a rotation about the screen's
+/// own axis, it reads the same in portrait and landscape. The first reading is
+/// taken as upright, so the phone can be mounted at any angle; [calibrate]
+/// re-zeros.
+class LeanFilter {
+  static const _smoothing = 0.35;
+
+  /// Below this share of gravity in the screen plane the phone is near flat and the angle means nothing.
+  static const _minInPlane = 0.45;
+
+  double? _baseline;
+  double lean = 0;
+
+  /// Takes the next reading as upright.
+  void calibrate() {
+    _baseline = null;
+    lean = 0;
+  }
+
+  /// Folds in one reading of gravity in device axes (any consistent units).
+  void add(double gx, double gy, double gz) {
+    final magnitude = math.sqrt(gx * gx + gy * gy + gz * gz);
+    if (magnitude == 0 || math.sqrt(gx * gx + gy * gy) / magnitude < _minInPlane) return;
+    final angle = math.atan2(gy, gx) * 180 / math.pi;
+    final baseline = _baseline;
+    if (baseline == null) {
+      _baseline = angle;
+      lean = 0;
+      return;
+    }
+    final raw = _wrap(angle - baseline);
+    lean += (raw - lean) * _smoothing;
+  }
+
+  static double _wrap(double degrees) => ((degrees + 180) % 360 + 360) % 360 - 180;
+}
+
+/// "23° R", "8° L", "0°"
+String formatLean(double degrees) {
+  final value = degrees.abs().round();
+  if (value == 0) return '0°';
+  return '$value° ${degrees > 0 ? 'R' : 'L'}';
+}

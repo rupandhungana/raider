@@ -30,7 +30,12 @@ class CameraRequest {
 /// Choose where to ride: search, paste a maps link or drop a pin, pick a route
 /// style and one of the routes, then start a guided ride.
 class NavigateViewModel extends ChangeNotifier {
-  NavigateViewModel({required this._places, required this._routes, required this._sensors, required this._settings}) {
+  NavigateViewModel({
+    required this._places,
+    required this._routes,
+    required this._sensors,
+    required this._settings,
+  }) {
     _settings.addListener(notifyListeners);
     unawaited(_locate());
   }
@@ -131,8 +136,9 @@ class NavigateViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> openLocationSettings() =>
-      _sensors.openSettings(locationServices: _locationState == LocationState.off);
+  Future<void> openLocationSettings() => _sensors.openSettings(
+    locationServices: _locationState == LocationState.off,
+  );
 
   // Search
 
@@ -230,7 +236,8 @@ class NavigateViewModel extends ChangeNotifier {
   List<NavRoute> get routes => _routeOptions;
   int _selected = 0;
   int get selectedRoute => _selected;
-  NavRoute? get route => _selected < _routeOptions.length ? _routeOptions[_selected] : null;
+  NavRoute? get route =>
+      _selected < _routeOptions.length ? _routeOptions[_selected] : null;
   bool _routing = false;
   bool get routing => _routing;
   String? _routeError;
@@ -253,7 +260,8 @@ class NavigateViewModel extends ChangeNotifier {
     final place = Place(
       id: 'pin:${point.latitude},${point.longitude}',
       name: 'Dropped Pin',
-      address: '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
+      address:
+          '${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)}',
       point: point,
     );
     _destination = place;
@@ -263,7 +271,10 @@ class NavigateViewModel extends ChangeNotifier {
     unawaited(_fetchRoutes());
     final described = await _places.describe(point);
     if (_disposed || described == null || _destination?.id != place.id) return;
-    _destination = place.copyWith(name: described.name, address: described.address);
+    _destination = place.copyWith(
+      name: described.name,
+      address: described.address,
+    );
     notifyListeners();
   }
 
@@ -320,7 +331,12 @@ class NavigateViewModel extends ChangeNotifier {
   Trip? get trip {
     final place = _destination, r = route;
     if (place == null || r == null) return null;
-    return Trip(destinationName: place.name, destination: place.point, route: r, style: _style);
+    return Trip(
+      destinationName: place.name,
+      destination: place.point,
+      route: r,
+      style: _style,
+    );
   }
 
   @override

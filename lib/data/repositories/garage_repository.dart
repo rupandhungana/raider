@@ -1,47 +1,60 @@
 import 'package:flutter/foundation.dart';
 
-import '../../domain/models/garage_models.dart';
+import '../../domain/models/garage.dart';
+import '../services/local_store.dart';
 
+/// The bike's odometer, fuel log and service history, saved as they change.
 class GarageRepository extends ChangeNotifier {
-  double odometerOffsetKm = 0;
-  final List<FuelFillUp> _fillUps = [];
-  final List<ServiceReminder> _reminders = [];
+  GarageRepository(this._store) : _garage = _load(_store);
 
-  List<FuelFillUp> get fillUps => List.unmodifiable(_fillUps);
-  List<ServiceReminder> get reminders => List.unmodifiable(_reminders);
+  final LocalStore _store;
+  Garage _garage;
 
-  void setOdometerOffset(double km) {
-    odometerOffsetKm = km;
-    notifyListeners();
-  }
+  static const _key = 'garage';
 
-  void addFillUp(FuelFillUp fillUp) {
-    _fillUps.add(fillUp);
-    _fillUps.sort((a, b) => b.odometerKm.compareTo(a.odometerKm));
-    notifyListeners();
-  }
+  static Garage _load(LocalStore store) => switch (store.read(_key)) {
+    final Map<Object?, Object?> json => Garage.fromJson(
+      json.cast<String, Object?>(),
+    ),
+    _ => const Garage(),
+  };
 
-  void removeFillUp(String id) {
-    _fillUps.removeWhere((fillUp) => fillUp.id == id);
-    notifyListeners();
-  }
+  Garage get garage => _garage;
 
-  void addReminder(ServiceReminder reminder) {
-    _reminders.add(reminder);
-    notifyListeners();
-  }
+  /// Sets the odometer to the bike's real reading, given the distance already recorded in rides.
+  void setOdometer(double readingKm, {required double recordedKm}) =>
+      _commit(_garage.copyWith(odometerOffsetKm: readingKm - recordedKm));
 
-  void completeReminder(String id, double odometerKm) {
-    final index = _reminders.indexWhere((item) => item.id == id);
-    if (index < 0) return;
-    final current = _reminders[index];
-    _reminders[index] = ServiceReminder(
-      id: current.id,
-      title: current.title,
-      dueAtKm: odometerKm + current.intervalKm,
-      intervalKm: current.intervalKm,
-      completedAtKm: odometerKm,
+  void addFuel({
+    required double litres,
+    double? cost,
+    required double odometerKm,
+    DateTime? date,
+  }) {
+    final when = date ?? DateTime.now();
+    final entry = FuelEntry(
+      id: '${when.microsecondsSinceEpoch}',
+      date: when,
+      litres: litres,
+      cost: cost,
+      odometerKm: odometerKm,
     );
+    _commit(_garage.copyWith(fuel: [entry, ..._garage.fuel]));
+  }
+
+  void deleteFuel(String id) => _commit(
+    _garage.copyWith(fuel: _garage.fuel.where((f) => f.id != id).toList()),
+  );
+
+  void markServiced(ServiceJob job, double odometerKm) => _commit(
+    _garage.copyWith(
+      lastServiceKm: {..._garage.lastServiceKm, job: odometerKm},
+    ),
+  );
+
+  void _commit(Garage next) {
+    _garage = next;
+    _store.write(_key, _garage.toJson());
     notifyListeners();
   }
 }

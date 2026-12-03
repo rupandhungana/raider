@@ -7,7 +7,12 @@ import 'geo.dart';
 
 /// One reading from the location service.
 class Fix {
-  const Fix({required this.point, required this.time, required this.accuracyM, this.speed});
+  const Fix({
+    required this.point,
+    required this.time,
+    required this.accuracyM,
+    this.speed,
+  });
 
   final LatLng point;
   final DateTime time;
@@ -69,9 +74,17 @@ class RideRecorder {
     if (prev != null && t <= prev.time) return;
 
     final dt = prev == null ? 0 : math.min(t - prev.time, _maxStepMs);
-    final step = prev == null ? 0.0 : haversine(LatLng(prev.lat, prev.lon), fix.point);
-    if (prev != null && dt > 0 && step / (dt / 1000) >= maxPlausibleMs) return;
-    var v = fix.speed != null && fix.speed! >= 0 ? fix.speed! : (dt > 0 ? step / (dt / 1000) : 0.0);
+    final step = prev == null
+        ? 0.0
+        : haversine(LatLng(prev.lat, prev.lon), fix.point);
+    if (!paused &&
+        prev != null &&
+        dt > 0 &&
+        step / (dt / 1000) >= maxPlausibleMs)
+      return;
+    var v = fix.speed != null && fix.speed! >= 0
+        ? fix.speed!
+        : (dt > 0 ? step / (dt / 1000) : 0.0);
     if (v < _noiseFloorMs) v = 0;
     final point = RoutePoint(
       lat: fix.point.latitude,
@@ -100,7 +113,10 @@ class RideRecorder {
   /// Marks the signal lost when no fix has arrived for a while. Returns true if that changed anything.
   bool checkStale(DateTime now) {
     final last = _lastFixAt;
-    if (last == null || gps == GpsState.lost || now.difference(last) <= staleAfter) return false;
+    if (last == null ||
+        gps == GpsState.lost ||
+        now.difference(last) <= staleAfter)
+      return false;
     gps = GpsState.lost;
     speed = null;
     return true;

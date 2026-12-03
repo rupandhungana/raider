@@ -23,15 +23,18 @@ class LocationService {
   Future<LocationAccess> ensureAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.off;
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied)
+      permission = await Geolocator.requestPermission();
     return _mapPermission(permission);
   }
 
-  static LocationAccess _mapPermission(LocationPermission permission) => switch (permission) {
-    LocationPermission.always || LocationPermission.whileInUse => LocationAccess.granted,
-    LocationPermission.deniedForever => LocationAccess.deniedForever,
-    _ => LocationAccess.denied,
-  };
+  static LocationAccess _mapPermission(LocationPermission permission) =>
+      switch (permission) {
+        LocationPermission.always ||
+        LocationPermission.whileInUse => LocationAccess.granted,
+        LocationPermission.deniedForever => LocationAccess.deniedForever,
+        _ => LocationAccess.denied,
+      };
 
   /// Asks for the extra permission needed while the screen is locked.
   ///
@@ -41,8 +44,10 @@ class LocationService {
   Future<bool> ensureBackgroundAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) return false;
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.whileInUse) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied)
+      permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.whileInUse)
+      permission = await Geolocator.requestPermission();
     return permission == LocationPermission.always;
   }
 
@@ -73,12 +78,16 @@ class LocationService {
           ),
         );
       default:
-        return const LocationSettings(accuracy: LocationAccuracy.bestForNavigation);
+        return const LocationSettings(
+          accuracy: LocationAccuracy.bestForNavigation,
+        );
     }
   }
 
   /// About one fix a second at the best accuracy, for recording.
-  Stream<Fix> fixes() => Geolocator.getPositionStream(locationSettings: recordingSettings).map(_fix);
+  Stream<Fix> fixes() => Geolocator.getPositionStream(
+    locationSettings: recordingSettings,
+  ).map(_fix);
 
   /// The last known position straight away, if there is one.
   Future<Fix?> lastKnown() async {
@@ -89,12 +98,16 @@ class LocationService {
   /// A fresh position, good enough for planning a route.
   Future<Fix> current() async => _fix(
     await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15)),
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: Duration(seconds: 15),
+      ),
     ),
   );
 
-  Future<void> openSettings({bool locationServices = false}) =>
-      locationServices ? Geolocator.openLocationSettings() : Geolocator.openAppSettings();
+  Future<void> openSettings({bool locationServices = false}) => locationServices
+      ? Geolocator.openLocationSettings()
+      : Geolocator.openAppSettings();
 
   static Fix _fix(Position p) => Fix(
     point: LatLng(p.latitude, p.longitude),

@@ -136,7 +136,7 @@ const _looks = {
 /// Sizes per shape: padding, hero number, stat number, art height, bike height, map height.
 ({double pad, double hero, double stat, double art, double bike, double map}) _sizes(ShareFormat f) => switch (f) {
   ShareFormat.story => (pad: 28, hero: 68, stat: 28, art: 250, bike: 150, map: 300),
-  ShareFormat.post => (pad: 24, hero: 54, stat: 24, art: 160, bike: 104, map: 180),
+  ShareFormat.post => (pad: 24, hero: 54, stat: 24, art: 160, bike: 104, map: 168),
   ShareFormat.square => (pad: 22, hero: 42, stat: 20, art: 104, bike: 78, map: 118),
 };
 
@@ -367,8 +367,16 @@ class ShareCard extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text('RAIDER', style: style(15, FontWeight.w900, look.text, spacing: 3)),
-                    const Spacer(),
-                    Text(formatRideDate(ride.startedAt), style: style(12, FontWeight.w600, look.muted)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        formatRideDate(ride.startedAt),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: style(12, FontWeight.w600, look.muted),
+                      ),
+                    ),
                   ],
                 ),
                 const Spacer(),

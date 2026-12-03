@@ -5,7 +5,10 @@ import '../services/motion_service.dart';
 /// The phone's GPS and motion sensors, and the last position seen, so a screen
 /// can show the rider straight away while a fresh fix arrives.
 class SensorRepository {
-  SensorRepository({this._location = const LocationService(), this._motion = const MotionService()});
+  SensorRepository({
+    this._location = const LocationService(),
+    this._motion = const MotionService(),
+  });
 
   final LocationService _location;
   final MotionService _motion;

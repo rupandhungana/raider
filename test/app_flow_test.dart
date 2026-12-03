@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:raider/main.dart';
+
+import 'fakes.dart';
+
+/// Walks the same paths as the Figma prototype, on an iPhone 14-sized screen.
+void main() {
+  Future<TestApp> launch(WidgetTester tester, {bool withRides = true}) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final app = TestApp(withRides: withRides);
+    await tester.pumpWidget(RaiderApp(repositories: app.repositories));
+    await tester.pumpAndSettle();
+    return app;
+  }
+
+  testWidgets('Home shows the bike, stats and recent rides', (tester) async {
+    await launch(tester);
+    expect(find.text('MT-15'), findsOneWidget);
+    expect(find.text('Start Ride'), findsOneWidget);
+    expect(find.text('Last 7 Days'), findsOneWidget);
+    expect(find.text('Recent Rides'), findsOneWidget);
+  });
+
+  testWidgets('A new rider sees empty states', (tester) async {
+    await launch(tester, withRides: false);
+    expect(find.text('Rides you record will appear here.'), findsOneWidget);
+    await tester.tap(find.text('Map').last);
+    await tester.pumpAndSettle();
+    expect(find.text('No Roads Claimed Yet'), findsOneWidget);
+  });
+
+  testWidgets('Tabs switch screens and See All opens History', (tester) async {
+    await launch(tester);
+    await tester.tap(find.text('See All'));
+    await tester.pumpAndSettle();
+    expect(find.text('This Week'.toUpperCase()), findsOneWidget);
+
+    await tester.tap(find.text('Garage').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Odometer'), findsOneWidget);
+    expect(find.text('Engine oil'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Navigate searches a place, shows the route and closes the trip',
+    (tester) async {
+      await launch(tester);
+      await tester.tap(find.text('Navigate').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'patan');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Patan Durbar Square').last);
+      await tester.pumpAndSettle();
+      expect(find.text('21 min'), findsOneWidget);
+      expect(find.text('Start Ride'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close trip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Ride'), findsNothing);
+    },
+  );
+
+  testWidgets('Tapping a ride opens its details, and Back returns', (
+    tester,
+  ) async {
+    await launch(tester);
+    final recentRide = find.textContaining('Yesterday').first;
+    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    await tester.tap(recentRide);
+    await tester.pumpAndSettle();
+    expect(find.text('Speed'), findsOneWidget);
+    expect(find.text('Max lean left'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent Rides'), findsOneWidget);
+  });
+
+  testWidgets('A ride runs, ends, and lands on its summary', (tester) async {
+    await launch(tester);
+    await tester.tap(find.text('Start Ride'));
+    // The cockpit animates continuously, so it never "settles": wait out the transition instead.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('km/h'), findsWidgets);
+    expect(find.text('Waiting for GPS'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.text('End Ride'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Free ride'), findsOneWidget);
+  });
+
+  testWidgets('Changing units in Settings updates the app', (tester) async {
+    await launch(tester);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Units'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('mph, mi'));
+    await tester.pumpAndSettle();
+    expect(find.text('mph, mi'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('mi'), findsWidgets);
+    expect(find.text('km'), findsNothing);
+  });
+
+  testWidgets('Dark appearance applies to the whole app', (tester) async {
+    await launch(tester);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Settings').first);
+    expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  testWidgets(
+    'Map tab shows claimed cells, ranks routes, highlights, and opens ride detail',
+    (tester) async {
+      await launch(tester);
+      await tester.tap(find.text('Map').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('45 m cells'), findsOneWidget);
+      expect(find.text('Unique routes'), findsOneWidget);
+      expect(find.text('Longest'), findsOneWidget);
+      expect(find.text('Fastest'), findsOneWidget);
+      expect(find.text('Most ridden'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Toggle 45 m grid'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Fastest'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Most ridden'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Longest'));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ring Road').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.bySemanticsLabel('Show all roads'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(find.text('Max lean left'), findsOneWidget);
+    },
+  );
+}
