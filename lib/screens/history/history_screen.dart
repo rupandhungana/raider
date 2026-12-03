@@ -23,9 +23,10 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class HistoryView extends StatelessWidget {
-  const HistoryView({super.key, required this.viewModel});
+  const HistoryView({super.key, required this.viewModel, this.onOpenReport});
 
   final HistoryViewModel viewModel;
+  final VoidCallback? onOpenReport;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +93,11 @@ class HistoryView extends StatelessWidget {
     );
   }
 
-  void _showReport(BuildContext context, HistoryViewModel vm) =>
-      Navigator.of(context, rootNavigator: true).push(ReportScreen.route());
+  void _showReport(BuildContext context, HistoryViewModel vm) {
+    if (onOpenReport != null) {
+      onOpenReport!();
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).push(ReportScreen.route());
+  }
 }

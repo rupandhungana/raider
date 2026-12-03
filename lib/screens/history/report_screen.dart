@@ -29,9 +29,10 @@ class ReportScreen extends StatelessWidget {
 }
 
 class ReportView extends StatefulWidget {
-  const ReportView({super.key, required this.viewModel});
+  const ReportView({super.key, required this.viewModel, this.onOpenChokepoints});
 
   final ReportViewModel viewModel;
+  final VoidCallback? onOpenChokepoints;
 
   @override
   State<ReportView> createState() => _ReportViewState();
@@ -40,6 +41,14 @@ class ReportView extends StatefulWidget {
 class _ReportViewState extends State<ReportView> {
   final _exportButton = GlobalKey();
   bool _exporting = false;
+
+  void _openChokepoints(BuildContext context) {
+    if (widget.onOpenChokepoints != null) {
+      widget.onOpenChokepoints!();
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).push(ChokepointsScreen.route());
+  }
 
   Future<void> _export() async {
     setState(() => _exporting = true);
@@ -110,7 +119,7 @@ class _ReportViewState extends State<ReportView> {
               child: CircleIconButton(
                 icon: Icons.map_outlined,
                 label: 'Chokepoint map',
-                onPressed: () => Navigator.of(context, rootNavigator: true).push(ChokepointsScreen.route()),
+                onPressed: () => _openChokepoints(context),
               ),
             ),
         ],
@@ -193,7 +202,7 @@ class _ReportViewState extends State<ReportView> {
               ListTile(
                 title: const AppText('View on Chokepoint Map', style: TextStyles.body, color: AppColors.accent),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context, rootNavigator: true).push(ChokepointsScreen.route()),
+                onTap: () => _openChokepoints(context),
               ),
             ],
           ),
