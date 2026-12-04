@@ -470,4 +470,245 @@ void main() {
       );
     });
   });
+
+  group('claims', () {
+    Ride makeRide(
+      String id, {
+      required DateTime startedAt,
+      Duration moving = const Duration(minutes: 10),
+      double distanceKm = 5,
+    }) => Ride(
+      id: id,
+      startedAt: startedAt,
+      moving: moving,
+      distanceKm: distanceKm,
+      topKmh: 60,
+      maxLeanLeft: 0,
+      maxLeanRight: 0,
+      route: 'Route $id',
+    );
+
+    RoutePoint pt(double lat, double lon, int sec) =>
+        RoutePoint(lat: lat, lon: lon, time: sec * 1000, speed: 10);
+
+    test('handles empty tracks and tracks without points', () {
+      final emptyRide = makeRide('empty', startedAt: DateTime(2026, 10, 1, 8));
+      final inputs = [RideTrack(emptyRide, const [])];
+
+      expect(claimedKmOf(const []), 0);
+      expect(claimedCellCountOf(const []), 0);
+      expect(claimedCellPolygonsOf(const []), isEmpty);
+      expect(uniqueRouteCountOf(const []), 0);
+      expect(topRoutes(const [], RouteRanking.longest), isEmpty);
+
+      expect(claimedKmOf(inputs), 0);
+      expect(claimedCellCountOf(inputs), 0);
+      expect(claimedCellPolygonsOf(inputs), isEmpty);
+      expect(uniqueRouteCountOf(inputs), 0);
+      expect(topRoutes(inputs, RouteRanking.frequent), isEmpty);
+    });
+
+    test('accumulates distinct 45 m cells and builds 4-corner cell polygons', () {
+      final t0 = DateTime(2026, 10, 1, 8);
+      final corridorA = RideTrack(
+        makeRide('a', startedAt: t0),
+        [pt(27.7000, 85.3000, 0), pt(27.7008, 85.3000, 10)],
+      );
+      final corridorB = RideTrack(
+        makeRide('b', startedAt: t0),
+        [pt(27.7000, 85.3050, 0), pt(27.7008, 85.3050, 10)],
+      );
+
+      expect(claimedCellCountOf([corridorA]), 2);
+      expect(claimedCellCountOf([corridorA, corridorB]), 4);
+      expect(claimedKmOf([corridorA, corridorB]), closeTo(4 * 0.045, 1e-9));
+
+      final polygons = claimedCellPolygonsOf([corridorA]);
+      expect(polygons, hasLength(2));
+      for (final box in polygons) {
+        expect(box, hasLength(4));
+        expect(box[2].latitude - box[0].latitude, closeTo(0.0004, 1e-9));
+        expect(box[2].longitude - box[0].longitude, closeTo(0.0004, 1e-9));
+      }
+    });
+
+    test('treats reversed directions as separate routes and applies limit and ties', () {
+      final t0 = DateTime(2026, 10, 1, 8);
+      final forward = [pt(27.700, 85.300, 0), pt(27.720, 85.300, 60)];
+      final reverse = [pt(27.720, 85.300, 0), pt(27.700, 85.300, 60)];
+      final other = [pt(27.750, 85.350, 0), pt(27.770, 85.350, 60)];
+
+      final r1 = RideTrack(
+        makeRide('r1', startedAt: t0, distanceKm: 10, moving: const Duration(minutes: 20)),
+        forward,
+      );
+      final r2 = RideTrack(
+        makeRide('r2', startedAt: t0.add(const Duration(days: 2)), distanceKm: 6, moving: const Duration(minutes: 10)),
+        reverse,
+      );
+      final r3 = RideTrack(
+        makeRide('r3', startedAt: t0.add(const Duration(days: 1)), distanceKm: 8, moving: const Duration(minutes: 10)),
+        other,
+      );
+
+      final tracks = [r1, r2, r3];
+      expect(uniqueRouteCountOf(tracks), 3);
+
+      final longestLimited = topRoutes(tracks, RouteRanking.longest, limit: 2);
+      expect(longestLimited.map((r) => r.ride.id).toList(), ['r1', 'r3']);
+
+      final fastest = topRoutes(tracks, RouteRanking.fastest, limit: 2);
+      expect(fastest.map((r) => r.ride.id).toList(), ['r3', 'r2']);
+
+      // Equal ride counts break ties by most recent startedAt.
+      final frequent = topRoutes(tracks, RouteRanking.frequent);
+      expect(frequent.map((r) => r.ride.id).toList(), ['r2', 'r3', 'r1']);
+    });
+  });
+
+  group('fuel', () {
+    test('returns empty economy for zero or one entry', () {
+      expect(fuelEconomy(const []), isEmpty);
+      expect(
+        fuelEconomy([FuelEntry(id: '1', date: DateTime(2026, 10, 1), litres: 5, odometerKm: 1000)]),
+        isEmpty,
+      );
+    });
+
+    test('computes economy across multiple unsorted fills and skips invalid deltas', () {
+      final entries = [
+        FuelEntry(id: '3', date: DateTime(2026, 10, 15), litres: 4, odometerKm: 1360),
+        FuelEntry(id: 'bad-litres', date: DateTime(2026, 10, 12), litres: 0, odometerKm: 1250),
+        FuelEntry(id: '1', date: DateTime(2026, 10, 1), litres: 7, odometerKm: 1000),
+        FuelEntry(id: '2', date: DateTime(2026, 10, 8), litres: 5, odometerKm: 1200),
+        FuelEntry(id: 'same-odo', date: DateTime(2026, 10, 9), litres: 2, odometerKm: 1200),
+      ];
+
+      final economy = fuelEconomy(entries);
+      expect(economy.containsKey('1'), isFalse);
+      expect(economy.containsKey('same-odo'), isFalse);
+      expect(economy.containsKey('bad-litres'), isFalse);
+      expect(economy['2'], closeTo(40.0, 1e-9));
+      // Sorted odometer after 1200 ('same-odo' at 1200, 'bad-litres' at 1250, '3' at 1360):
+      // '3' compares against its predecessor 'bad-litres' at 1250 km -> (1360 - 1250) / 4 = 27.5.
+      expect(economy['3'], closeTo(27.5, 1e-9));
+    });
+
+    test('calculates serviceDueInKm across all service jobs', () {
+      const garage = Garage(
+        lastServiceKm: {
+          ServiceJob.oil: 2000,
+          ServiceJob.chain: 4500,
+          ServiceJob.brakes: 1000,
+        },
+      );
+
+      expect(serviceDueInKm(garage, ServiceJob.oil, 4500), 500);
+      expect(serviceDueInKm(garage, ServiceJob.chain, 5000), 0);
+      expect(serviceDueInKm(garage, ServiceJob.brakes, 7250), -250);
+      expect(serviceDueInKm(garage, ServiceJob.tyres, 7250), isNull);
+    });
+
+    test('round-trips Garage and FuelEntry through JSON', () {
+      final original = Garage(
+        odometerOffsetKm: 1240.5,
+        fuel: [
+          FuelEntry(id: 'f2', date: DateTime(2026, 10, 10, 9, 30), litres: 4.5, odometerKm: 1500, cost: 765),
+          FuelEntry(id: 'f1', date: DateTime(2026, 10, 2, 18, 0), litres: 6.0, odometerKm: 1300),
+        ],
+        lastServiceKm: const {ServiceJob.oil: 1200, ServiceJob.tyres: 0},
+      );
+
+      final decoded = Garage.fromJson(original.toJson());
+      expect(decoded.odometerOffsetKm, 1240.5);
+      expect(decoded.fuel, hasLength(2));
+      expect(decoded.fuel.first.id, 'f2');
+      expect(decoded.fuel.first.cost, 765);
+      expect(decoded.fuel.last.cost, isNull);
+      expect(decoded.lastServiceKm, {ServiceJob.oil: 1200, ServiceJob.tyres: 0});
+
+      final empty = Garage.fromJson(const {});
+      expect(empty.odometerOffsetKm, 0);
+      expect(empty.fuel, isEmpty);
+      expect(empty.lastServiceKm, isEmpty);
+    });
+  });
+
+  group('achievements', () {
+    Ride rideAt(
+      String id,
+      DateTime startedAt, {
+      double distanceKm = 10,
+      double topKmh = 50,
+      int maxLeanLeft = 10,
+      int maxLeanRight = 10,
+    }) => Ride(
+      id: id,
+      startedAt: startedAt,
+      moving: const Duration(minutes: 20),
+      distanceKm: distanceKm,
+      topKmh: topKmh,
+      maxLeanLeft: maxLeanLeft,
+      maxLeanRight: maxLeanRight,
+      route: 'Ride $id',
+    );
+
+    Map<String, Achievement> byId(List<Ride> rides) => {
+      for (final a in achievements(rides)) a.id: a,
+    };
+
+    test('all 11 achievements start locked at zero progress with no rides', () {
+      final goals = achievements(const []);
+      expect(goals, hasLength(11));
+      for (final goal in goals) {
+        expect(goal.progress, 0);
+        expect(goal.unlocked, isFalse);
+      }
+    });
+
+    test('tracks partial progress and boundaries for distance, speed, lean, streak, and time', () {
+      final rides = [
+        // Two rides on day 1 (day streak stays 1) and one ride on day 2 -> max streak 2.
+        rideAt('1', DateTime(2026, 10, 1, 7, 0), distanceKm: 49.9, topKmh: 99, maxLeanLeft: 29, maxLeanRight: 15),
+        rideAt('2', DateTime(2026, 10, 1, 19, 59), distanceKm: 40.1, topKmh: 80, maxLeanLeft: 10, maxLeanRight: 20),
+        rideAt('3', DateTime(2026, 10, 2, 12, 0), distanceKm: 0, topKmh: 70),
+        // Gap day on Oct 3, then Oct 5 -> still streak 2.
+        rideAt('4', DateTime(2026, 10, 5, 14, 0), distanceKm: 0, topKmh: 40),
+      ];
+
+      final goals = byId(rides);
+      expect(goals['first-ride']!.unlocked, isTrue);
+      expect(goals['ten-rides']!.progress, closeTo(0.4, 1e-9));
+      expect(goals['km-100']!.progress, closeTo(0.9, 1e-9));
+      expect(goals['km-500']!.progress, closeTo(0.18, 1e-9));
+      expect(goals['km-1000']!.progress, closeTo(0.09, 1e-9));
+      expect(goals['long-ride']!.progress, closeTo(49.9 / 50, 1e-9));
+      expect(goals['long-ride']!.unlocked, isFalse);
+      expect(goals['ton-up']!.progress, closeTo(0.99, 1e-9));
+      expect(goals['ton-up']!.unlocked, isFalse);
+      expect(goals['knee-down']!.progress, closeTo(29 / 30, 1e-9));
+      expect(goals['knee-down']!.unlocked, isFalse);
+      expect(goals['streak']!.progress, closeTo(2 / 3, 1e-9));
+      expect(goals['streak']!.unlocked, isFalse);
+      // 07:00 is not early (< 7) and 19:59 is not night (>= 20).
+      expect(goals['night']!.unlocked, isFalse);
+      expect(goals['early']!.unlocked, isFalse);
+    });
+
+    test('unlocks all 11 achievements when thresholds are met', () {
+      final rides = [
+        for (var i = 0; i < 7; i++) rideAt('base-$i', DateTime(2026, 10, 1 + i, 10), distanceKm: 120),
+        rideAt('fast', DateTime(2026, 10, 10, 5, 30), distanceKm: 60, topKmh: 105),
+        rideAt('lean', DateTime(2026, 10, 11, 20, 0), distanceKm: 50, maxLeanRight: 32),
+        rideAt('late', DateTime(2026, 10, 12, 4, 45), distanceKm: 50),
+      ];
+
+      final goals = achievements(rides);
+      expect(goals, hasLength(11));
+      for (final goal in goals) {
+        expect(goal.progress, 1.0, reason: '${goal.id} should be at 100%');
+        expect(goal.unlocked, isTrue, reason: '${goal.id} should be unlocked');
+      }
+    });
+  });
 }
