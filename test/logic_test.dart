@@ -453,6 +453,7 @@ void main() {
         contactName: 'Sita',
         contactPhone: '+977 9800000000',
         developerMode: true,
+        welcomeSeen: true,
       );
 
       expect(AppSettings.fromJson(original.toJson()), original);

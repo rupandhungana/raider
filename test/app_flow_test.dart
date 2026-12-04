@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:raider/data/services/local_store.dart';
 import 'package:raider/main.dart';
 
 import 'fakes.dart';
@@ -162,4 +163,37 @@ void main() {
       expect(find.text('Max lean left'), findsOneWidget);
     },
   );
+
+  testWidgets('First launch shows welcome splash, saves bike, and opens Home on return', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final store = MemoryLocalStore();
+    final firstLaunch = TestApp(store: store, withRides: false);
+    await tester.pumpWidget(RaiderApp(repositories: firstLaunch.repositories));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome to Raider'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.tap(find.text('Bullet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome to Raider'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Bullet'), findsOneWidget);
+    expect(find.text('Start Ride'), findsOneWidget);
+
+    // Returning launch with the same persisted store skips Welcome.
+    final returningLaunch = TestApp(store: store, withRides: false);
+    await tester.pumpWidget(RaiderApp(repositories: returningLaunch.repositories));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome to Raider'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Bullet'), findsOneWidget);
+  });
 }

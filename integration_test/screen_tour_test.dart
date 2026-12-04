@@ -35,9 +35,11 @@ void main() {
       await tester.pump();
     }
 
-    final app = TestApp();
+    final app = TestApp(welcomeSeen: false);
     app.repositories.settings.update((s) => s.copyWith(developerMode: true));
     await tester.pumpWidget(RaiderApp(repositories: app.repositories));
+    await show('welcome');
+    await tester.tap(find.text('Get Started'));
     await show('home');
 
     await tapLabel('Navigate');
@@ -78,6 +80,10 @@ void main() {
     await show('garage');
     await tapLabel('Map');
     await show('map');
+    await tapLabel('Toggle 45 m grid');
+    await show('map-grid');
+    await tapLabel('Fastest');
+    await show('map-fastest');
 
     await tapLabel('Home');
     await tester.tap(find.text('Start Ride'));

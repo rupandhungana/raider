@@ -29,6 +29,7 @@ class AppSettings {
     this.contactName = '',
     this.contactPhone = '',
     this.developerMode = false,
+    this.welcomeSeen = false,
   });
 
   final BikeModel bikeModel;
@@ -45,6 +46,9 @@ class AppSettings {
   /// Shows a Simulate button on the ride screen, for trying rides without moving.
   final bool developerMode;
 
+  /// True once the rider completes the first-launch welcome screen.
+  final bool welcomeSeen;
+
   String get bikeName => customBikeName.trim().isEmpty ? bikeModel.label : customBikeName.trim();
   String get bikeDetail => customBikeName.trim().isEmpty ? bikeModel.detail : '${bikeModel.label} · ${bikeModel.detail}';
   bool get hasEmergencyContact => contactPhone.trim().isNotEmpty;
@@ -59,6 +63,7 @@ class AppSettings {
     String? contactName,
     String? contactPhone,
     bool? developerMode,
+    bool? welcomeSeen,
   }) {
     return AppSettings(
       bikeModel: bikeModel ?? this.bikeModel,
@@ -70,6 +75,7 @@ class AppSettings {
       contactName: contactName ?? this.contactName,
       contactPhone: contactPhone ?? this.contactPhone,
       developerMode: developerMode ?? this.developerMode,
+      welcomeSeen: welcomeSeen ?? this.welcomeSeen,
     );
   }
 
@@ -83,6 +89,7 @@ class AppSettings {
     'contactName': contactName,
     'contactPhone': contactPhone,
     'developerMode': developerMode,
+    'welcomeSeen': welcomeSeen,
   };
 
   /// Reads saved settings, keeping the default for anything missing or unreadable.
@@ -109,6 +116,7 @@ class AppSettings {
       contactName: stringOrDefault(json['contactName'], d.contactName),
       contactPhone: stringOrDefault(json['contactPhone'], d.contactPhone),
       developerMode: boolOrDefault(json['developerMode'], d.developerMode),
+      welcomeSeen: boolOrDefault(json['welcomeSeen'], d.welcomeSeen),
     );
   }
 
@@ -124,7 +132,8 @@ class AppSettings {
           crashDetection == other.crashDetection &&
           contactName == other.contactName &&
           contactPhone == other.contactPhone &&
-          developerMode == other.developerMode;
+          developerMode == other.developerMode &&
+          welcomeSeen == other.welcomeSeen;
 
   @override
   int get hashCode => Object.hash(
@@ -137,5 +146,6 @@ class AppSettings {
     contactName,
     contactPhone,
     developerMode,
+    welcomeSeen,
   );
 }

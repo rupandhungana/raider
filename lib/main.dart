@@ -11,6 +11,7 @@ import 'data/services/place_search_service.dart';
 import 'data/services/routing_service.dart';
 import 'domain/models/app_settings.dart';
 import 'screens/shell/root_shell.dart';
+import 'screens/welcome/welcome_screen.dart';
 import 'shared/app_scope.dart';
 import 'shared/theme.dart';
 
@@ -67,7 +68,7 @@ class _RaiderAppState extends State<RaiderApp> {
             Appearance.dark => ThemeMode.dark,
             Appearance.system => ThemeMode.system,
           },
-          home: const RootShell(),
+          home: settings.settings.welcomeSeen ? const RootShell() : const WelcomeScreen(),
         ),
       ),
     );

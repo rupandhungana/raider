@@ -271,7 +271,7 @@ void addSampleRides(RideRepository rides, {DateTime? now}) {
 }
 
 class TestApp {
-  TestApp({LocalStore? store, bool withRides = true})
+  TestApp({LocalStore? store, bool withRides = true, bool? welcomeSeen})
     : store = store ?? MemoryLocalStore(),
       location = FakeLocationService(),
       motion = FakeMotionService() {
@@ -285,6 +285,9 @@ class TestApp {
       sensors: SensorRepository(location: location, motion: motion),
     );
     settings = repositories.settings;
+    if (welcomeSeen ?? (store == null)) {
+      settings.update((s) => s.copyWith(welcomeSeen: true));
+    }
     if (withRides) addSampleRides(repositories.rides);
   }
 
