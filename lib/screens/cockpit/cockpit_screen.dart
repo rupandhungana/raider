@@ -10,7 +10,6 @@ import '../../domain/logic/guidance.dart';
 import '../../domain/logic/lean_filter.dart';
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/nav_route.dart';
-import '../../shared/app_scope.dart';
 import '../../shared/format.dart';
 import '../../shared/theme.dart';
 import '../../shared/view_model_scope.dart';
@@ -37,16 +36,29 @@ class CockpitScreen extends StatefulWidget {
   State<CockpitScreen> createState() => _CockpitScreenState();
 }
 
-class _CockpitScreenState extends State<CockpitScreen> {
+class _CockpitScreenState extends State<CockpitScreen>
+    with WidgetsBindingObserver {
+  CockpitViewModel? _viewModel;
+
   // Keep the screen on while riding, as a handlebar-mounted phone must be.
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(WakelockPlus.enable().catchError((Object _) {}));
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final vm = _viewModel;
+      if (vm != null) unawaited(vm.onAppResumed());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(WakelockPlus.disable().catchError((Object _) {}));
     super.dispose();
   }
@@ -62,7 +74,10 @@ class _CockpitScreenState extends State<CockpitScreen> {
         places: scope.places,
         trip: widget.trip,
       ),
-      builder: (context, vm) => CockpitView(viewModel: vm),
+      builder: (context, vm) {
+        _viewModel = vm;
+        return CockpitView(viewModel: vm);
+      },
     );
   }
 }
@@ -123,7 +138,7 @@ class CockpitView extends StatelessWidget {
                   ],
                   if (vm.needsBackgroundAccess) ...[
                     const SizedBox(height: Spacing.sm),
-                    const _BackgroundNotice(),
+                    _BackgroundNotice(viewModel: vm),
                   ],
                   if (guiding) ...[
                     const SizedBox(height: Spacing.sm),
@@ -433,10 +448,13 @@ class _GpsNotice extends StatelessWidget {
 
 /// Tells the rider why the ride may stop when the screen locks, and how to fix it.
 class _BackgroundNotice extends StatelessWidget {
-  const _BackgroundNotice();
+  const _BackgroundNotice({required this.viewModel});
+
+  final CockpitViewModel viewModel;
 
   @override
   Widget build(BuildContext context) {
+    final needsSettings = viewModel.backgroundAccessNeedsSettings;
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -446,9 +464,11 @@ class _BackgroundNotice extends StatelessWidget {
           color: context.resolve(AppColors.orange),
         ),
         const SizedBox(width: 6),
-        const Expanded(
+        Expanded(
           child: AppText(
-            'Choose Always to record with the screen locked',
+            needsSettings
+                ? 'Choose Always in Settings to keep recording when the screen is locked.'
+                : 'Recording continues while the app is open. Allow background access to keep recording with the screen locked.',
             style: TextStyles.footnote,
             color: AppColors.secondaryLabel,
             maxLines: 2,
@@ -458,8 +478,16 @@ class _BackgroundNotice extends StatelessWidget {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.only(left: Spacing.sm),
           ),
-          onPressed: () => AppScope.of(context).sensors.openSettings(),
-          child: const Text('Settings'),
+          onPressed: viewModel.requestingBackgroundAccess
+              ? null
+              : viewModel.handleBackgroundAccessAction,
+          child: Text(
+            viewModel.requestingBackgroundAccess
+                ? 'Checking...'
+                : needsSettings
+                ? 'Settings'
+                : 'Allow',
+          ),
         ),
       ],
     );

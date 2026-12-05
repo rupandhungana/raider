@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:raider/data/services/location_service.dart';
+import 'package:raider/data/services/motion_service.dart';
 import 'package:raider/domain/logic/claims.dart';
 import 'package:raider/domain/logic/ride_recorder.dart';
 import 'package:raider/domain/models/app_settings.dart';
@@ -136,6 +137,137 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     },
   );
+
+  testWidgets(
+    'CockpitViewModel explains background access and keeps recording after denial',
+    (tester) async {
+      final app = TestApp(withRides: false)
+        ..location.backgroundGranted = false;
+      final r = app.repositories;
+      final vm = CockpitViewModel(
+        rides: r.rides,
+        settings: r.settings,
+        sensors: r.sensors,
+        routes: r.routes,
+        places: r.places,
+      );
+      await tester.pump();
+
+      expect(vm.needsBackgroundAccess, isTrue);
+      expect(app.location.requestBackgroundAccessCalls, 0);
+      await vm.handleBackgroundAccessAction();
+      expect(app.location.requestBackgroundAccessCalls, 1);
+      expect(vm.backgroundAccessNeedsSettings, isTrue);
+      expect(app.location.hasFixListener, isTrue);
+
+      final start = DateTime.now();
+      app.location.send(
+        Fix(
+          point: const LatLng(27.70, 85.32),
+          time: start,
+          accuracyM: 5,
+          speed: 11,
+        ),
+      );
+      app.location.send(
+        Fix(
+          point: const LatLng(27.7001, 85.32),
+          time: start.add(const Duration(seconds: 1)),
+          accuracyM: 5,
+          speed: 11,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(vm.distanceKm, greaterThan(0));
+
+      await vm.handleBackgroundAccessAction();
+      expect(app.location.openAppSettingsCalls, 1);
+      expect(app.location.hasFixListener, isTrue);
+
+      vm.discard();
+      vm.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'CockpitViewModel refreshes location access on resume without ending the ride',
+    (tester) async {
+      final app = TestApp(withRides: false);
+      final r = app.repositories;
+      final vm = CockpitViewModel(
+        rides: r.rides,
+        settings: r.settings,
+        sensors: r.sensors,
+        routes: r.routes,
+        places: r.places,
+      );
+      await tester.pump();
+      expect(app.location.checkAccessCalls, 1);
+      expect(app.location.hasFixListener, isTrue);
+
+      app.location.access = LocationAccess.deniedForever;
+      await vm.onAppResumed();
+      expect(vm.gps, GpsState.denied);
+      expect(vm.permanentlyDenied, isTrue);
+      expect(app.location.hasFixListener, isFalse);
+
+      app.location.access = LocationAccess.granted;
+      await vm.onAppResumed();
+      expect(vm.gps, GpsState.searching);
+      expect(app.location.hasFixListener, isTrue);
+      app.location.send(
+        Fix(
+          point: const LatLng(27.70, 85.32),
+          time: DateTime.now(),
+          accuracyM: 5,
+          speed: 8,
+        ),
+      );
+      await tester.pump();
+      expect(vm.gps, GpsState.good);
+
+      vm.discard();
+      vm.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets('CockpitViewModel shows a crash alert and allows dismissal', (
+    tester,
+  ) async {
+    final app = TestApp(withRides: false);
+    final r = app.repositories;
+    final vm = CockpitViewModel(
+      rides: r.rides,
+      settings: r.settings,
+      sensors: r.sensors,
+      routes: r.routes,
+      places: r.places,
+    );
+    await tester.pump();
+
+    app.location.send(
+      Fix(
+        point: const LatLng(27.70, 85.32),
+        time: DateTime.now(),
+        accuracyM: 5,
+        speed: 10,
+      ),
+    );
+    await tester.pump();
+    app.motion.send(
+      const MotionSample(gx: 0, gy: -9.8, gz: 0, userAcceleration: 40),
+    );
+    await tester.pump();
+    expect(vm.crashSuspected, isTrue);
+
+    vm.dismissCrash();
+    expect(vm.crashSuspected, isFalse);
+    vm.discard();
+    vm.dispose();
+    await tester.pump(const Duration(seconds: 1));
+  });
 
   testWidgets(
     'CockpitViewModel simulates a guided ride and announces arrival',

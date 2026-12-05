@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,25 +20,45 @@ class CrashAlert extends StatefulWidget {
     required this.contactPhone,
     required this.position,
     required this.onDismiss,
-  });
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
 
   final String contactName;
   final String contactPhone;
   final LatLng? position;
   final VoidCallback onDismiss;
+  final DateTime Function() now;
 
   static const countdown = Duration(seconds: 30);
+
+  static Uri smsUri({required String contactPhone, required LatLng? position}) {
+    final where = position == null
+        ? ''
+        : ' My location: https://maps.google.com/?q=${position.latitude.toStringAsFixed(6)},${position.longitude.toStringAsFixed(6)}';
+    return Uri(
+      scheme: 'sms',
+      path: _phoneForUri(contactPhone),
+      queryParameters: {
+        'body': 'Raider crash alert: I may have crashed on my motorcycle.$where',
+      },
+    );
+  }
+
+  static Uri callUri(String contactPhone) =>
+      Uri(scheme: 'tel', path: _phoneForUri(contactPhone));
+
+  static String _phoneForUri(String phone) =>
+      phone.trim().replaceAll(RegExp(r'\s+'), '');
 
   @override
   State<CrashAlert> createState() => _CrashAlertState();
 }
 
 class _CrashAlertState extends State<CrashAlert> {
-  // Count down to a fixed deadline, so a busy or suspended app can't stretch the 30 seconds.
-  late final DateTime _deadline = DateTime.now().add(CrashAlert.countdown);
+  late final DateTime _deadline;
   late final Timer _timer;
   int _seconds = CrashAlert.countdown.inSeconds;
-  bool _texted = false;
+  String? _launchError;
 
   bool get _hasContact => widget.contactPhone.trim().isNotEmpty;
   String get _name => widget.contactName.trim().isEmpty ? 'your contact' : widget.contactName.trim();
@@ -45,30 +66,44 @@ class _CrashAlertState extends State<CrashAlert> {
   @override
   void initState() {
     super.initState();
+    _deadline = widget.now().add(CrashAlert.countdown);
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
   }
 
   void _tick() {
-    final left = (_deadline.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 1 << 30);
+    final left = (_deadline.difference(widget.now()).inMilliseconds / 1000)
+        .ceil()
+        .clamp(0, 1 << 30);
     if (left == _seconds) return;
     setState(() => _seconds = left);
     if (left == 0) {
       _timer.cancel();
-      if (_hasContact && !_texted) _text();
+      if (_hasContact) unawaited(_text());
     }
   }
 
-  Future<void> _text() async {
-    _texted = true;
-    final p = widget.position;
-    final where = p == null
-        ? ''
-        : ' My location: https://maps.google.com/?q=${p.latitude.toStringAsFixed(6)},${p.longitude.toStringAsFixed(6)}';
-    final body = Uri.encodeComponent('Raider crash alert: I may have crashed on my motorcycle.$where');
-    await launchUrl(Uri.parse('sms:${widget.contactPhone.trim()}&body=$body'));
-  }
+  Future<void> _text() => _launch(
+    CrashAlert.smsUri(
+      contactPhone: widget.contactPhone,
+      position: widget.position,
+    ),
+    failure: 'Could not open Messages. Try calling $_name.',
+  );
 
-  Future<void> _call() => launchUrl(Uri(scheme: 'tel', path: widget.contactPhone.trim()));
+  Future<void> _call() => _launch(
+    CrashAlert.callUri(widget.contactPhone),
+    failure: 'Could not open the phone app.',
+  );
+
+  Future<void> _launch(Uri uri, {required String failure}) async {
+    try {
+      if (!await launchUrl(uri) && mounted) {
+        setState(() => _launchError = failure);
+      }
+    } on PlatformException {
+      if (mounted) setState(() => _launchError = failure);
+    }
+  }
 
   @override
   void dispose() {
@@ -83,7 +118,8 @@ class _CrashAlertState extends State<CrashAlert> {
         ? 'A possible crash was detected. Add an emergency contact in Settings so Raider can alert them.'
         : counting
         ? 'A possible crash was detected. Texting $_name your location in'
-        : 'Opened a text to $_name with your location. Tap Send if you need help.';
+        : _launchError ??
+              'Opened a text to $_name with your location. Tap Send if you need help.';
     return ColoredBox(
       color: context.resolve(AppColors.background),
       child: SafeArea(
@@ -102,6 +138,13 @@ class _CrashAlertState extends State<CrashAlert> {
               ),
               const SizedBox(height: Spacing.sm),
               AppText(message, style: TextStyles.body, color: AppColors.secondaryLabel, textAlign: TextAlign.center),
+              if (_launchError != null && counting)
+                AppText(
+                  _launchError!,
+                  style: TextStyles.footnote,
+                  color: AppColors.red,
+                  textAlign: TextAlign.center,
+                ),
               if (counting)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Spacing.md),
@@ -127,7 +170,7 @@ class _CrashAlertState extends State<CrashAlert> {
                   onPressed: () {
                     _timer.cancel();
                     setState(() => _seconds = 0);
-                    _text();
+                    unawaited(_text());
                   },
                 ),
                 const SizedBox(height: 12),
@@ -136,7 +179,7 @@ class _CrashAlertState extends State<CrashAlert> {
                   icon: Icons.call,
                   background: AppColors.tertiaryFill,
                   foreground: AppColors.label,
-                  onPressed: _call,
+                  onPressed: () => unawaited(_call()),
                 ),
               ],
             ],

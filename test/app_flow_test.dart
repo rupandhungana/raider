@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:raider/data/services/location_service.dart';
 import 'package:raider/data/services/local_store.dart';
 import 'package:raider/main.dart';
 
@@ -97,6 +98,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Free ride'), findsOneWidget);
   });
+
+  testWidgets(
+    'Background access is explained before requesting and denial keeps the ride active',
+    (tester) async {
+      final app = await launch(tester, withRides: false);
+      app.location.backgroundGranted = false;
+      await tester.tap(find.text('Start Ride'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(
+        find.textContaining('Recording continues while the app is open.'),
+        findsOneWidget,
+      );
+      expect(app.location.requestBackgroundAccessCalls, 0);
+
+      await tester.tap(find.text('Allow'));
+      await tester.pump();
+      expect(app.location.requestBackgroundAccessCalls, 1);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(app.location.hasFixListener, isTrue);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pump();
+      expect(app.location.openAppSettingsCalls, 1);
+      expect(app.location.hasFixListener, isTrue);
+    },
+  );
+
+  testWidgets(
+    'The cockpit rechecks location permissions when the app resumes',
+    (tester) async {
+      final app = await launch(tester, withRides: false);
+      await tester.tap(find.text('Start Ride'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      final checksBeforeResume = app.location.checkAccessCalls;
+
+      void pauseApp() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      }
+
+      void resumeApp() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+
+      app.location.access = LocationAccess.deniedForever;
+      pauseApp();
+      await tester.pump();
+      resumeApp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(app.location.checkAccessCalls, greaterThan(checksBeforeResume));
+      expect(app.location.hasFixListener, isFalse);
+      expect(find.text('End Ride'), findsOneWidget);
+
+      app.location.access = LocationAccess.granted;
+      pauseApp();
+      await tester.pump();
+      resumeApp();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(app.location.hasFixListener, isTrue);
+    },
+  );
 
   testWidgets('Changing units in Settings updates the app', (tester) async {
     await launch(tester);

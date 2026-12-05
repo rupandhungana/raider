@@ -13,6 +13,9 @@ class LocationService {
 
   final TargetPlatform? platform;
 
+  bool get backgroundAccessRequiresSettings =>
+      (platform ?? defaultTargetPlatform) == TargetPlatform.iOS;
+
   /// Checks the current location permission without showing an OS prompt.
   Future<LocationAccess> checkAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) return LocationAccess.off;
@@ -36,13 +39,21 @@ class LocationService {
         _ => LocationAccess.denied,
       };
 
-  /// Asks for the extra permission needed while the screen is locked.
-  ///
-  /// On Android a second request is what asks for "Allow all the time". On iOS
-  /// the system never offers Always again from the app, so the rider has to
-  /// choose it in Settings.
-  Future<bool> ensureBackgroundAccess() async {
+  /// Checks whether location is allowed while the app is in the background.
+  Future<bool> checkBackgroundAccess() async {
     if (!await Geolocator.isLocationServiceEnabled()) return false;
+    return await Geolocator.checkPermission() == LocationPermission.always;
+  }
+
+  /// Requests background access after explaining why it is needed.
+  ///
+  /// On iOS the rider must choose Always in Settings. Android can request the
+  /// permission explicitly, and fall back to Settings if the request is denied.
+  Future<bool> requestBackgroundAccess() async {
+    if (!await Geolocator.isLocationServiceEnabled() ||
+        backgroundAccessRequiresSettings) {
+      return false;
+    }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied)
       permission = await Geolocator.requestPermission();

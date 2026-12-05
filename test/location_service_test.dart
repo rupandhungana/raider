@@ -85,7 +85,8 @@ void main() {
       fakePlatform.serviceEnabled = false;
       expect(await service.checkAccess(), LocationAccess.off);
       expect(await service.ensureAccess(), LocationAccess.off);
-      expect(await service.ensureBackgroundAccess(), isFalse);
+      expect(await service.checkBackgroundAccess(), isFalse);
+      expect(await service.requestBackgroundAccess(), isFalse);
       expect(fakePlatform.checkCalls, 0);
       expect(fakePlatform.requestCalls, 0);
     });
@@ -124,30 +125,39 @@ void main() {
       expect(fakePlatform.requestCalls, 0);
     });
 
-    test('ensureBackgroundAccess handles always, upgrade from whileInUse, and denied cases', () async {
+    test('background access checks do not prompt, and Android requests can upgrade it', () async {
+      const android = LocationService(platform: TargetPlatform.android);
       fakePlatform.checkResult = LocationPermission.always;
-      expect(await service.ensureBackgroundAccess(), isTrue);
+      expect(await android.checkBackgroundAccess(), isTrue);
       expect(fakePlatform.requestCalls, 0);
 
-      // Android: whileInUse upgrades to always on second prompt.
       fakePlatform.checkResult = LocationPermission.whileInUse;
+      expect(await android.checkBackgroundAccess(), isFalse);
+      expect(fakePlatform.requestCalls, 0);
       fakePlatform.requestResults.add(LocationPermission.always);
-      expect(await service.ensureBackgroundAccess(), isTrue);
+      expect(await android.requestBackgroundAccess(), isTrue);
 
-      // iOS / user keeps whileInUse: returns false so UI can guide to Settings.
       fakePlatform.requestResults.add(LocationPermission.whileInUse);
-      expect(await service.ensureBackgroundAccess(), isFalse);
+      expect(await android.requestBackgroundAccess(), isFalse);
 
-      // Denied first, then whileInUse, then always.
       fakePlatform.checkResult = LocationPermission.denied;
       fakePlatform.requestResults.addAll([LocationPermission.whileInUse, LocationPermission.always]);
-      expect(await service.ensureBackgroundAccess(), isTrue);
+      expect(await android.requestBackgroundAccess(), isTrue);
 
-      // Permanently denied: returns false without requesting.
       final callsBefore = fakePlatform.requestCalls;
       fakePlatform.checkResult = LocationPermission.deniedForever;
-      expect(await service.ensureBackgroundAccess(), isFalse);
+      expect(await android.requestBackgroundAccess(), isFalse);
       expect(fakePlatform.requestCalls, callsBefore);
+    });
+
+    test('iOS sends the rider to Settings instead of requesting Always again', () async {
+      const ios = LocationService(platform: TargetPlatform.iOS);
+      fakePlatform.checkResult = LocationPermission.whileInUse;
+
+      expect(ios.backgroundAccessRequiresSettings, isTrue);
+      expect(await ios.checkBackgroundAccess(), isFalse);
+      expect(await ios.requestBackgroundAccess(), isFalse);
+      expect(fakePlatform.requestCalls, 0);
     });
 
     test('openSettings routes to app settings or location services settings', () async {

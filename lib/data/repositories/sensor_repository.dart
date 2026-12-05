@@ -20,7 +20,13 @@ class SensorRepository {
 
   Future<LocationAccess> ensureAccess() => _location.ensureAccess();
 
-  Future<bool> ensureBackgroundAccess() => _location.ensureBackgroundAccess();
+  bool get backgroundAccessRequiresSettings =>
+      _location.backgroundAccessRequiresSettings;
+
+  Future<bool> checkBackgroundAccess() => _location.checkBackgroundAccess();
+
+  Future<bool> requestBackgroundAccess() =>
+      _location.requestBackgroundAccess();
 
   Stream<Fix> fixes() => _location.fixes().map((fix) => _lastFix = fix);
 

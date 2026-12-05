@@ -36,16 +36,22 @@ class FakeLocationService implements LocationService {
   final LatLng here;
   int checkAccessCalls = 0;
   int ensureAccessCalls = 0;
+  int checkBackgroundAccessCalls = 0;
+  int requestBackgroundAccessCalls = 0;
   int openAppSettingsCalls = 0;
   int openLocationSettingsCalls = 0;
   bool hasFixListener = false;
+  TargetPlatform fakePlatform = TargetPlatform.android;
   late final _fixes = StreamController<Fix>.broadcast(
     onListen: () => hasFixListener = true,
     onCancel: () => hasFixListener = false,
   );
 
   @override
-  TargetPlatform? get platform => TargetPlatform.android;
+  TargetPlatform? get platform => fakePlatform;
+
+  @override
+  bool get backgroundAccessRequiresSettings => fakePlatform == TargetPlatform.iOS;
 
   @override
   LocationSettings get recordingSettings => const LocationSettings();
@@ -65,7 +71,16 @@ class FakeLocationService implements LocationService {
   }
 
   @override
-  Future<bool> ensureBackgroundAccess() async => backgroundGranted;
+  Future<bool> checkBackgroundAccess() async {
+    checkBackgroundAccessCalls++;
+    return backgroundGranted;
+  }
+
+  @override
+  Future<bool> requestBackgroundAccess() async {
+    requestBackgroundAccessCalls++;
+    return backgroundGranted;
+  }
 
   @override
   Stream<Fix> fixes() => _fixes.stream;

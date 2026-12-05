@@ -78,11 +78,17 @@ class CockpitViewModel extends ChangeNotifier {
   /// Recording works either way, but the screen-locked case needs it.
   bool _backgroundGranted = true;
   bool get needsBackgroundAccess => !_backgroundGranted && !simulating;
+  bool _backgroundNeedsSettings = false;
+  bool get backgroundAccessNeedsSettings =>
+      _backgroundNeedsSettings || _sensors.backgroundAccessRequiresSettings;
+  bool _requestingBackgroundAccess = false;
+  bool get requestingBackgroundAccess => _requestingBackgroundAccess;
   bool _needsLocationRationale = false;
   bool get needsLocationRationale => _needsLocationRationale && !simulating;
   bool _permanentlyDenied = false;
   bool get permanentlyDenied => _permanentlyDenied;
   bool _requestingAccess = false;
+  bool _refreshingAccess = false;
   Ride? _savedRide;
 
   /// Current speed in km/h, or null while there is no trustworthy fix.
@@ -326,17 +332,28 @@ class CockpitViewModel extends ChangeNotifier {
 
   void _startFixes() {
     if (_finished || _fixSub != null) return;
-    _fixSub = _sensors.fixes().listen(
+    late final StreamSubscription<Fix> subscription;
+    subscription = _sensors.fixes().listen(
       (fix) {
         if (!_finished && !_simulating) _onFix(fix);
       },
       onError: (_) {
+        if (!identical(_fixSub, subscription)) return;
+        _fixSub = null;
+        unawaited(subscription.cancel());
         _recorder.gps = GpsState.lost;
         _recorder.speed = null;
         if (!_finished) notifyListeners();
       },
-      onDone: () => _fixSub = null,
+      onDone: () {
+        if (!identical(_fixSub, subscription)) return;
+        _fixSub = null;
+        _recorder.gps = GpsState.lost;
+        _recorder.speed = null;
+        if (!_finished) notifyListeners();
+      },
     );
+    _fixSub = subscription;
   }
 
   Future<void> _applyAccess(
@@ -345,11 +362,7 @@ class CockpitViewModel extends ChangeNotifier {
   }) async {
     if (_finished) return;
     if (access != LocationAccess.granted) {
-      _recorder.gps = access == LocationAccess.off
-          ? GpsState.off
-          : GpsState.denied;
-      _needsLocationRationale = access == LocationAccess.denied && !afterPrompt;
-      _permanentlyDenied = access == LocationAccess.deniedForever;
+      _setUnavailableAccess(access, afterPrompt: afterPrompt);
       notifyListeners();
       return;
     }
@@ -358,11 +371,23 @@ class CockpitViewModel extends ChangeNotifier {
     _recorder.gps = GpsState.searching;
     _startFixes();
 
-    // Keep recording either way. The screen shows a hint if the OS did not
-    // grant the background permission, so the rider can fix it in Settings.
-    _backgroundGranted = await _sensors.ensureBackgroundAccess();
+    _backgroundGranted = await _sensors.checkBackgroundAccess();
+    _backgroundNeedsSettings =
+        !_backgroundGranted && _sensors.backgroundAccessRequiresSettings;
     if (_finished) return;
     notifyListeners();
+  }
+
+  void _setUnavailableAccess(
+    LocationAccess access, {
+    required bool afterPrompt,
+  }) {
+    _recorder.gps = access == LocationAccess.off
+        ? GpsState.off
+        : GpsState.denied;
+    _recorder.speed = null;
+    _needsLocationRationale = access == LocationAccess.denied && !afterPrompt;
+    _permanentlyDenied = access == LocationAccess.deniedForever;
   }
 
   /// Requests OS location permission after the rider has seen why it is needed.
@@ -379,6 +404,56 @@ class CockpitViewModel extends ChangeNotifier {
 
   Future<void> openLocationSettings() =>
       _sensors.openSettings(locationServices: _recorder.gps == GpsState.off);
+
+  /// Requests background access only after the rider sees its explanation.
+  Future<void> handleBackgroundAccessAction() async {
+    if (_finished || _backgroundGranted || _requestingBackgroundAccess) return;
+    _requestingBackgroundAccess = true;
+    notifyListeners();
+    try {
+      if (backgroundAccessNeedsSettings) {
+        await _sensors.openSettings();
+        return;
+      }
+      _backgroundGranted = await _sensors.requestBackgroundAccess();
+      _backgroundNeedsSettings = !_backgroundGranted;
+    } finally {
+      _requestingBackgroundAccess = false;
+      if (!_finished) notifyListeners();
+    }
+  }
+
+  /// Rechecks access and restarts the GPS stream after returning from Settings.
+  Future<void> onAppResumed() async {
+    if (_finished || _refreshingAccess || _requestingAccess) return;
+    _refreshingAccess = true;
+    try {
+      final access = await _sensors.checkAccess();
+      if (_finished) return;
+      _stopFixes();
+      if (access != LocationAccess.granted) {
+        _setUnavailableAccess(access, afterPrompt: true);
+      } else {
+        _needsLocationRationale = false;
+        _permanentlyDenied = false;
+        _recorder.gps = GpsState.searching;
+        _recorder.speed = null;
+        _startFixes();
+        _backgroundGranted = await _sensors.checkBackgroundAccess();
+        _backgroundNeedsSettings =
+            !_backgroundGranted && _sensors.backgroundAccessRequiresSettings;
+      }
+      if (!_finished) notifyListeners();
+    } finally {
+      _refreshingAccess = false;
+    }
+  }
+
+  void _stopFixes() {
+    final subscription = _fixSub;
+    _fixSub = null;
+    unawaited(subscription?.cancel());
+  }
 
   void _onFix(Fix fix, {bool simulated = false}) {
     if (_finished) return;
