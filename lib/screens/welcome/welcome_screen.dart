@@ -32,7 +32,6 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = AppScope.of(context).settings;
-    final current = settings.settings;
     return Scaffold(
       backgroundColor: context.resolve(AppColors.groupedBackground),
       body: SafeArea(
@@ -47,33 +46,39 @@ class WelcomeScreen extends StatelessWidget {
                     subtitle: 'Ride tracking, navigation, and safety for Kathmandu.',
                   ),
                   const SizedBox(height: Spacing.md),
-                  InsetCard(
-                    padding: const EdgeInsets.all(Spacing.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(child: BikePicture(model: current.bikeModel, height: 120)),
-                        const SizedBox(height: Spacing.xs),
-                        Center(
-                          child: AppText(
-                            current.bikeModel.detail,
-                            style: TextStyles.footnote,
-                            color: AppColors.secondaryLabel,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SegmentedButton<BikeModel>(
-                          segments: [
-                            for (final model in BikeModel.values)
-                              ButtonSegment<BikeModel>(value: model, label: Text(model.label)),
+                  ListenableBuilder(
+                    listenable: settings,
+                    builder: (context, _) {
+                      final current = settings.settings;
+                      return InsetCard(
+                        padding: const EdgeInsets.all(Spacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(child: BikePicture(model: current.bikeModel, height: 120)),
+                            const SizedBox(height: Spacing.xs),
+                            Center(
+                              child: AppText(
+                                current.bikeModel.detail,
+                                style: TextStyles.footnote,
+                                color: AppColors.secondaryLabel,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SegmentedButton<BikeModel>(
+                              segments: [
+                                for (final model in BikeModel.values)
+                                  ButtonSegment<BikeModel>(value: model, label: Text(model.label)),
+                              ],
+                              selected: {current.bikeModel},
+                              showSelectedIcon: false,
+                              onSelectionChanged: (selection) =>
+                                  settings.update((s) => s.copyWith(bikeModel: selection.first)),
+                            ),
                           ],
-                          selected: {current.bikeModel},
-                          showSelectedIcon: false,
-                          onSelectionChanged: (selection) =>
-                              settings.update((s) => s.copyWith(bikeModel: selection.first)),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 18),
                   const SectionHeader('Built for Every Ride'),

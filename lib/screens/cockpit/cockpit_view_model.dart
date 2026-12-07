@@ -58,11 +58,13 @@ class CockpitViewModel extends ChangeNotifier {
   StreamSubscription<Fix>? _fixSub;
   StreamSubscription<Object?>? _motionSub;
   bool _finished = false;
+  DateTime? _lastMotionPublishAt;
 
   static const simulatedKmh = 45.0;
   static const _simTick = Duration(milliseconds: 500);
   static const _leanTrackMinMs =
       3.0; // only count lean while moving, about 10 km/h
+  static const _motionPublishInterval = Duration(milliseconds: 100);
 
   AppSettings get settings => _settings.settings;
 
@@ -309,7 +311,8 @@ class CockpitViewModel extends ChangeNotifier {
     _motionSub = _sensors.motion().listen(
       (sample) {
         if (_finished) return;
-        _lean.add(sample.gx, sample.gy, sample.gz);
+        _lean.add(sample.gx, sample.gy, sample.gz, timestamp: sample.timestamp);
+        var shouldNotify = _shouldPublishMotion(sample.timestamp);
         if (settings.crashDetection &&
             !_crashSuspected &&
             _crash.motion(
@@ -319,8 +322,9 @@ class CockpitViewModel extends ChangeNotifier {
             )) {
           _crashSuspected = true;
           unawaited(HapticFeedback.heavyImpact());
-          notifyListeners();
+          shouldNotify = true;
         }
+        if (shouldNotify) notifyListeners();
       },
       onError: (_) {
         _motionAvailable = false;
@@ -472,11 +476,21 @@ class CockpitViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _shouldPublishMotion(DateTime timestamp) {
+    final previous = _lastMotionPublishAt;
+    if (previous != null &&
+        timestamp.difference(previous) < _motionPublishInterval) {
+      return false;
+    }
+    _lastMotionPublishAt = timestamp;
+    return true;
+  }
+
   void _tick() {
     if (_finished) return;
     if (!paused) _elapsed += const Duration(seconds: 1);
     if (!_simulating) _recorder.checkStale(DateTime.now());
-    // Redraw at least once a second for the clock and the lean meter.
+    // Redraw at least once a second for the ride clock.
     notifyListeners();
   }
 

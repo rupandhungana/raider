@@ -2,6 +2,8 @@ enum Appearance { system, light, dark }
 
 enum Units { metric, imperial }
 
+enum MapAppearance { system, light, dark }
+
 /// The motorcycles Raider has a picture for.
 enum BikeModel {
   mt15('MT-15', 'Yamaha · 155 cc', 'assets/bikes/mt15.png'),
@@ -24,6 +26,7 @@ class AppSettings {
     this.customBikeName = '',
     this.appearance = Appearance.system,
     this.units = Units.metric,
+    this.mapAppearance = MapAppearance.system,
     this.speedEffects = true,
     this.crashDetection = true,
     this.contactName = '',
@@ -38,6 +41,7 @@ class AppSettings {
   final String customBikeName;
   final Appearance appearance;
   final Units units;
+  final MapAppearance mapAppearance;
   final bool speedEffects;
   final bool crashDetection;
   final String contactName;
@@ -58,6 +62,7 @@ class AppSettings {
     String? customBikeName,
     Appearance? appearance,
     Units? units,
+    MapAppearance? mapAppearance,
     bool? speedEffects,
     bool? crashDetection,
     String? contactName,
@@ -70,6 +75,7 @@ class AppSettings {
       customBikeName: customBikeName ?? this.customBikeName,
       appearance: appearance ?? this.appearance,
       units: units ?? this.units,
+      mapAppearance: mapAppearance ?? this.mapAppearance,
       speedEffects: speedEffects ?? this.speedEffects,
       crashDetection: crashDetection ?? this.crashDetection,
       contactName: contactName ?? this.contactName,
@@ -84,6 +90,7 @@ class AppSettings {
     'customBikeName': customBikeName,
     'appearance': appearance.name,
     'units': units.name,
+    'mapAppearance': mapAppearance.name,
     'speedEffects': speedEffects,
     'crashDetection': crashDetection,
     'contactName': contactName,
@@ -111,6 +118,7 @@ class AppSettings {
       customBikeName: stringOrDefault(json['customBikeName'], d.customBikeName),
       appearance: pick(Appearance.values, json['appearance'], d.appearance),
       units: pick(Units.values, json['units'], d.units),
+      mapAppearance: pick(MapAppearance.values, json['mapAppearance'], d.mapAppearance),
       speedEffects: boolOrDefault(json['speedEffects'], d.speedEffects),
       crashDetection: boolOrDefault(json['crashDetection'], d.crashDetection),
       contactName: stringOrDefault(json['contactName'], d.contactName),
@@ -128,6 +136,7 @@ class AppSettings {
           customBikeName == other.customBikeName &&
           appearance == other.appearance &&
           units == other.units &&
+          mapAppearance == other.mapAppearance &&
           speedEffects == other.speedEffects &&
           crashDetection == other.crashDetection &&
           contactName == other.contactName &&
@@ -141,6 +150,7 @@ class AppSettings {
     customBikeName,
     appearance,
     units,
+    mapAppearance,
     speedEffects,
     crashDetection,
     contactName,

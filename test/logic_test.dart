@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:raider/data/repositories/ride_repository.dart';
@@ -111,11 +113,17 @@ void main() {
   test(
     'LeanFilter zeroes on the first reading and reads a right lean as positive',
     () {
-      final lean = LeanFilter()..add(0, -9.8, 0);
+      final t0 = DateTime(2026, 10, 22, 8);
+      final lean = LeanFilter()..add(0, -9.8, 0, timestamp: t0);
       expect(lean.lean, 0);
       // Phone turned 30° clockwise: gravity swings the other way in the screen plane.
       for (var i = 0; i < 40; i++) {
-        lean.add(9.8 * 0.5, -9.8 * 0.866, 0);
+        lean.add(
+          9.8 * 0.5,
+          -9.8 * 0.866,
+          0,
+          timestamp: t0.add(Duration(milliseconds: (i + 1) * 33)),
+        );
       }
       expect(lean.lean, closeTo(30, 0.5));
       expect(formatLean(lean.lean), '30° R');
@@ -123,6 +131,24 @@ void main() {
       expect(lean.lean, 0);
     },
   );
+
+  test('LeanFilter damps rapid sensor jitter around upright', () {
+    final t0 = DateTime(2026, 10, 22, 8);
+    final lean = LeanFilter()..add(0, -9.8, 0, timestamp: t0);
+    const wobble = [1.0, -5.0, 7.0, -4.0, 2.0, -6.0, 5.0];
+
+    for (var i = 0; i < 70; i++) {
+      final radians = wobble[i % wobble.length] * math.pi / 180;
+      lean.add(
+        9.8 * math.sin(radians),
+        -9.8 * math.cos(radians),
+        0,
+        timestamp: t0.add(Duration(milliseconds: (i + 1) * 33)),
+      );
+    }
+
+    expect(lean.lean.abs(), lessThan(2));
+  });
 
   group('CrashDetector', () {
     final t0 = DateTime(2026, 10, 22, 8);
@@ -448,6 +474,7 @@ void main() {
         customBikeName: 'Street Duke',
         appearance: Appearance.dark,
         units: Units.imperial,
+        mapAppearance: MapAppearance.dark,
         speedEffects: false,
         crashDetection: false,
         contactName: 'Sita',
@@ -466,6 +493,7 @@ void main() {
           'bikeModel': 'unknown-bike',
           'appearance': 'unknown-appearance',
           'units': 'unknown-units',
+          'mapAppearance': 'unknown-map-appearance',
         }),
         const AppSettings(),
       );
@@ -593,6 +621,17 @@ void main() {
       // Sorted odometer after 1200 ('same-odo' at 1200, 'bad-litres' at 1250, '3' at 1360):
       // '3' compares against its predecessor 'bad-litres' at 1250 km -> (1360 - 1250) / 4 = 27.5.
       expect(economy['3'], closeTo(27.5, 1e-9));
+    });
+
+    test('calculates weighted average mileage from valid full-tank intervals', () {
+      final entries = [
+        FuelEntry(id: '3', date: DateTime(2026, 10, 15), litres: 10, odometerKm: 1400),
+        FuelEntry(id: '1', date: DateTime(2026, 10, 1), litres: 8, odometerKm: 1000),
+        FuelEntry(id: '2', date: DateTime(2026, 10, 8), litres: 5, odometerKm: 1200),
+      ];
+
+      expect(averageFuelEconomy(entries), closeTo(400 / 15, 1e-9));
+      expect(averageFuelEconomy(entries.take(1).toList()), isNull);
     });
 
     test('calculates serviceDueInKm across all service jobs', () {

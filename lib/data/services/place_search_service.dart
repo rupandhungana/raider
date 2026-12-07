@@ -24,15 +24,17 @@ class PlaceSearchService {
 
   static const _host = 'photon.komoot.io';
 
-  // Place pages vary what they send by browser; ask as Safari on iPhone.
-  static const _userAgent =
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
-      '(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  static const _userAgent = 'Raider/1.0 (com.rupandhungana.raider)';
 
   Future<List<Map<String, Object?>>> _photon(String path, Map<String, String> params) async {
     final http.Response response;
     try {
-      response = await _client.get(Uri.https(_host, path, params)).timeout(const Duration(seconds: 15));
+      response = await _client
+          .get(
+            Uri.https(_host, path, params),
+            headers: const {'Accept': 'application/json', 'User-Agent': _userAgent},
+          )
+          .timeout(const Duration(seconds: 15));
     } on Exception {
       throw const PlaceSearchException('No internet connection.');
     }

@@ -140,6 +140,15 @@ class GarageView extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           const SectionHeader('Fuel'),
+          if (vm.averageEconomy case final average?)
+            InsetCard(
+              padding: const EdgeInsets.all(Spacing.md),
+              child: StatTile(
+                label: 'Average mileage',
+                value: formatEconomy(average, units),
+              ),
+            ),
+          if (vm.averageEconomy != null) const SizedBox(height: Spacing.sm),
           InsetList(
             children: [
               ListTile(

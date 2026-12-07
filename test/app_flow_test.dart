@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raider/data/services/location_service.dart';
 import 'package:raider/data/services/local_store.dart';
@@ -32,6 +33,7 @@ void main() {
     await tester.tap(find.text('Map').last);
     await tester.pumpAndSettle();
     expect(find.text('No Roads Claimed Yet'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
   });
 
   testWidgets('Tabs switch screens and See All opens History', (tester) async {
@@ -92,6 +94,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('km/h'), findsWidgets);
     expect(find.text('Waiting for GPS'), findsOneWidget);
+    expect(find.text('Crash detection on'), findsNothing);
+    expect(find.byType(Card), findsNothing);
 
     await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.text('End Ride'));
@@ -124,6 +128,8 @@ void main() {
       await tester.pump();
       expect(app.location.openAppSettingsCalls, 1);
       expect(app.location.hasFixListener, isTrue);
+      // Flush the 3D viewer's deferred setup before widget-test teardown.
+      await tester.pump(const Duration(milliseconds: 1));
     },
   );
 
@@ -196,6 +202,20 @@ void main() {
     expect(Theme.of(context).brightness, Brightness.dark);
   });
 
+  testWidgets('Map appearance can be chosen independently', (tester) async {
+    final app = await launch(tester);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Map appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dark').last);
+    await tester.pumpAndSettle();
+
+    expect(app.repositories.settings.settings.mapAppearance.name, 'dark');
+    expect(find.text('Map appearance'), findsOneWidget);
+    expect(find.text('Dark'), findsOneWidget);
+  });
+
   testWidgets(
     'Map tab shows claimed cells, ranks routes, highlights, and opens ride detail',
     (tester) async {
@@ -249,6 +269,8 @@ void main() {
 
     await tester.tap(find.text('Bullet'));
     await tester.pumpAndSettle();
+    expect(find.text('Royal Enfield · 350 cc'), findsOneWidget);
+    expect(firstLaunch.repositories.settings.settings.bikeModel.name, 'bullet');
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
 
@@ -256,6 +278,11 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Bullet'), findsOneWidget);
     expect(find.text('Start Ride'), findsOneWidget);
+    await tester.tap(find.text('Garage').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Bullet · Royal Enfield · 350 cc'), findsOneWidget);
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
 
     // Returning launch with the same persisted store skips Welcome.
     final returningLaunch = TestApp(store: store, withRides: false);

@@ -13,11 +13,11 @@ import '../../domain/models/nav_route.dart';
 import '../../shared/format.dart';
 import '../../shared/theme.dart';
 import '../../shared/view_model_scope.dart';
-import '../../shared/widgets/bike_picture.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/grouped.dart';
 import '../../shared/widgets/osm_map.dart';
 import '../ride_detail/ride_detail_screen.dart';
+import 'bike_3d_view.dart';
 import './cockpit_view_model.dart';
 import 'crash_alert.dart';
 
@@ -120,7 +120,7 @@ class CockpitView extends StatelessWidget {
                         onPressed: () => _confirmFinish(context),
                       ),
                       const Spacer(),
-                      _RecordingPill(elapsed: vm.elapsed, paused: vm.paused),
+                      _RecordingStatus(elapsed: vm.elapsed, paused: vm.paused),
                       const Spacer(),
                       CircleIconButton(
                         icon: Icons.tune,
@@ -146,7 +146,7 @@ class CockpitView extends StatelessWidget {
                     const SizedBox(height: 12),
                     _SpeedAndLean(viewModel: vm),
                     const SizedBox(height: 12),
-                    StatGrid(
+                    _RideStats(
                       stats: [
                         StatTile(
                           label: 'Remaining',
@@ -178,9 +178,8 @@ class CockpitView extends StatelessWidget {
                       flex: 5,
                       child: _BigSpeed(speedKmh: vm.speedKmh, units: units),
                     ),
-                    _LeanMeter(lean: vm.lean, available: vm.motionAvailable),
                     const SizedBox(height: 14),
-                    StatGrid(
+                    _RideStats(
                       stats: [
                         StatTile(
                           label: 'Distance',
@@ -204,7 +203,7 @@ class CockpitView extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Expanded(flex: 4, child: _BikeCard(viewModel: vm)),
+                    Expanded(flex: 4, child: _BikeView(viewModel: vm)),
                   ],
                   const SizedBox(height: 14),
                   Row(
@@ -547,70 +546,67 @@ class _SpeedAndLean extends StatelessWidget {
     final vm = viewModel;
     final units = vm.settings.units;
     final speed = vm.speedKmh;
-    return InsetCard(
-      padding: const EdgeInsets.fromLTRB(Spacing.md, 10, Spacing.md, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                speed == null ? '–' : formatSpeed(speed, units),
-                style: TextStyle(
-                  fontSize: 56,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -2,
-                  fontFeatures: TextStyles.tabular,
-                  color: context.resolve(
-                    speed == null ? AppColors.tertiaryLabel : AppColors.label,
-                  ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              speed == null ? '–' : formatSpeed(speed, units),
+              style: TextStyle(
+                fontSize: 56,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -2,
+                fontFeatures: TextStyles.tabular,
+                color: context.resolve(
+                  speed == null ? AppColors.tertiaryLabel : AppColors.label,
                 ),
               ),
+            ),
+            AppText(
+              speedUnit(units),
+              style: TextStyles.subheadline,
+              color: AppColors.secondaryLabel,
+            ),
+          ],
+        ),
+        const SizedBox(width: Spacing.lg),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: AppText(
+                      'Lean',
+                      style: TextStyles.footnote,
+                      color: AppColors.secondaryLabel,
+                    ),
+                  ),
+                  AppText(
+                    formatLean(vm.lean),
+                    style: TextStyles.headline,
+                    color: AppColors.orange,
+                    tabular: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _LeanBar(lean: vm.lean),
+              const SizedBox(height: 6),
               AppText(
-                speedUnit(units),
-                style: TextStyles.subheadline,
-                color: AppColors.secondaryLabel,
+                'Max ${vm.maxLeanLeft}° L · ${vm.maxLeanRight}° R',
+                style: TextStyles.caption2,
+                color: AppColors.tertiaryLabel,
+                tabular: true,
               ),
             ],
           ),
-          const SizedBox(width: Spacing.lg),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: AppText(
-                        'Lean',
-                        style: TextStyles.footnote,
-                        color: AppColors.secondaryLabel,
-                      ),
-                    ),
-                    AppText(
-                      formatLean(vm.lean),
-                      style: TextStyles.headline,
-                      color: AppColors.orange,
-                      tabular: true,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _LeanBar(lean: vm.lean),
-                const SizedBox(height: 6),
-                AppText(
-                  'Max ${vm.maxLeanLeft}° L · ${vm.maxLeanRight}° R',
-                  style: TextStyles.caption2,
-                  color: AppColors.tertiaryLabel,
-                  tabular: true,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -866,145 +862,130 @@ class _TurnBanner extends StatelessWidget {
   }
 }
 
-class _BikeCard extends StatelessWidget {
-  const _BikeCard({required this.viewModel});
+class _BikeView extends StatelessWidget {
+  const _BikeView({required this.viewModel});
 
   final CockpitViewModel viewModel;
 
   @override
   Widget build(BuildContext context) {
     final vm = viewModel;
-    return InsetCard(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (vm.settings.speedEffects && !vm.paused)
-            _SpeedStreaks(speedKmh: vm.speedKmh ?? 0),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(Spacing.md),
-              child: AnimatedRotation(
-                turns: vm.lean / 360,
-                duration: const Duration(milliseconds: 250),
-                child: BikePicture(model: vm.settings.bikeModel, height: 120),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (vm.settings.speedEffects && !vm.paused)
+          _SpeedStreaks(speedKmh: vm.speedKmh ?? 0),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.md),
+            child: AspectRatio(
+              aspectRatio: 1.7,
+              child: Bike3DView(
+                key: ValueKey(vm.settings.bikeModel),
+                model: vm.settings.bikeModel,
+                lean: vm.lean,
               ),
             ),
           ),
-          if (vm.settings.crashDetection)
-            Positioned(
-              left: 14,
-              top: 12,
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 14,
-                    color: context.resolve(AppColors.green),
-                  ),
-                  const SizedBox(width: Spacing.xs),
-                  const AppText(
-                    'Crash detection on',
-                    style: TextStyles.footnote,
-                    color: AppColors.secondaryLabel,
-                  ),
-                ],
+        ),
+        Positioned(
+          top: Spacing.sm,
+          right: Spacing.sm,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const AppText(
+                'Lean',
+                style: TextStyles.footnote,
+                color: AppColors.secondaryLabel,
               ),
-            ),
-        ],
-      ),
+              AppText(
+                vm.motionAvailable ? formatLean(vm.lean) : '–',
+                style: TextStyles.title2,
+                color: AppColors.label,
+                tabular: true,
+              ),
+              if (vm.motionAvailable)
+                AppText(
+                  'Max ${vm.maxLeanLeft}° L · ${vm.maxLeanRight}° R',
+                  style: TextStyles.caption2,
+                  color: AppColors.tertiaryLabel,
+                  tabular: true,
+                )
+              else
+                const AppText(
+                  'No motion sensor',
+                  style: TextStyles.caption2,
+                  color: AppColors.tertiaryLabel,
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _RecordingPill extends StatelessWidget {
-  const _RecordingPill({required this.elapsed, required this.paused});
+class _RecordingStatus extends StatelessWidget {
+  const _RecordingStatus({required this.elapsed, required this.paused});
 
   final Duration elapsed;
   final bool paused;
 
   @override
   Widget build(BuildContext context) {
-    return InsetCard(
-      radius: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: SizedBox(
-        height: 44,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.resolve(
-                  paused ? AppColors.secondaryLabel : AppColors.red,
-                ),
-              ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: context.resolve(
+              paused ? AppColors.secondaryLabel : AppColors.red,
             ),
-            const SizedBox(width: Spacing.sm),
-            AppText(
-              paused ? 'Paused' : formatClock(elapsed),
-              style: TextStyles.headline,
-              tabular: true,
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(width: Spacing.sm),
+        AppText(
+          paused ? 'Paused' : formatClock(elapsed),
+          style: TextStyles.headline,
+          tabular: true,
+        ),
+      ],
     );
   }
 }
 
-class _LeanMeter extends StatelessWidget {
-  const _LeanMeter({required this.lean, required this.available});
+class _RideStats extends StatelessWidget {
+  const _RideStats({required this.stats});
 
-  final double lean;
-  final bool available;
+  final List<StatTile> stats;
 
   @override
   Widget build(BuildContext context) {
-    return InsetCard(
-      padding: const EdgeInsets.fromLTRB(Spacing.md, 14, Spacing.md, 14),
-      child: Column(
-        children: [
+    final separator = context.resolve(AppColors.separator);
+    return Column(
+      children: [
+        Container(height: 0.5, color: separator),
+        const SizedBox(height: Spacing.sm),
+        for (var i = 0; i < stats.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: Spacing.sm),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
-                child: AppText('Lean', style: TextStyles.headline),
-              ),
-              AppText(
-                available ? formatLean(lean) : 'No motion sensor',
-                style: TextStyles.headline,
-                color: AppColors.orange,
-                tabular: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _LeanBar(lean: lean),
-          const SizedBox(height: 10),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              AppText(
-                '45° L',
-                style: TextStyles.caption2,
-                color: AppColors.tertiaryLabel,
-              ),
-              AppText(
-                '0°',
-                style: TextStyles.caption2,
-                color: AppColors.tertiaryLabel,
-              ),
-              AppText(
-                '45° R',
-                style: TextStyles.caption2,
-                color: AppColors.tertiaryLabel,
-              ),
+              for (final stat in stats.skip(i).take(2))
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+                    child: stat,
+                  ),
+                ),
             ],
           ),
         ],
-      ),
+      ],
     );
   }
 }

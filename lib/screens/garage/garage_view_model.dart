@@ -49,6 +49,7 @@ class GarageViewModel extends ChangeNotifier {
 
   List<FuelEntry> get fuel => _garage.garage.fuel;
   Map<String, double> get economy => fuelEconomy(fuel);
+  double? get averageEconomy => averageFuelEconomy(fuel);
 
   List<goals.Achievement> get achievements => goals.achievements(_rides.rides);
   int get unlockedCount => achievements.where((a) => a.unlocked).length;

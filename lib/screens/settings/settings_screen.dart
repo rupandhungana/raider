@@ -59,6 +59,25 @@ class SettingsView extends StatelessWidget {
                 'Speed effects adds air streaks behind the bike on the ride screen, faster the quicker you go.',
               ),
               const SizedBox(height: 22),
+              const SectionHeader('Map'),
+              InsetList(
+                children: [
+                  _ValueRow(
+                    label: 'Map appearance',
+                    value: SettingsViewModel.mapAppearanceLabels[s.mapAppearance]!,
+                    onTap: () => _choose(
+                      context,
+                      'Map appearance',
+                      SettingsViewModel.mapAppearanceLabels,
+                      vm.setMapAppearance,
+                    ),
+                  ),
+                ],
+              ),
+              const SectionFooter(
+                'System follows your app theme. Light and Dark change the OpenStreetMap tile appearance.',
+              ),
+              const SizedBox(height: 22),
               const SectionHeader('Motorcycle'),
               InsetList(
                 children: [
@@ -102,6 +121,9 @@ class SettingsView extends StatelessWidget {
               const SectionHeader('About'),
               const InsetList(
                 children: [_ValueRow(label: 'Version', value: '1.0')],
+              ),
+              const SectionFooter(
+                '3D bike models: “Motorcycle Yamaha - MT 07 2024” by Nell_A4, “Duke 390” by 574lhyglh, and “Royal enfield classic 350” by Mansoor. CC BY 4.0: creativecommons.org/licenses/by/4.0/. Models are adjusted for orientation and display.',
               ),
             ],
           ),

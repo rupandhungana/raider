@@ -73,151 +73,164 @@ class _RideMapViewState extends State<RideMapView> {
         children: [
           SizedBox(
             height: 380 + top - 54,
-            child: vm.lines.isEmpty
-                ? ColoredBox(
-                    color: context.resolve(AppColors.mapLand),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(Spacing.lg, top, Spacing.lg, 0),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                OsmMap(
+                  controller: _map,
+                  options: MapOptions(
+                    initialCenter: vm.focus.isEmpty ? kathmandu : vm.focus.first,
+                    initialZoom: 13,
+                    initialCameraFit: vm.focus.length > 1
+                        ? CameraFit.coordinates(
+                            coordinates: vm.focus,
+                            padding: EdgeInsets.fromLTRB(40, top + 20, 40, 40),
+                            maxZoom: 17,
+                          )
+                        : null,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                    ),
+                    onMapReady: () {
+                      _ready = true;
+                      _fitted = vm.focusRevision;
+                    },
+                  ),
+                  children: [
+                    if (vm.showClaimGrid)
+                      PolygonLayer(
+                        polygons: [
+                          for (final box in vm.claimedCellPolygons)
+                            Polygon(
+                              points: box,
+                              color: accent.withValues(alpha: 0.25),
+                              borderColor: accent.withValues(alpha: 0.65),
+                              borderStrokeWidth: 1,
+                            ),
+                        ],
+                      ),
+                    PolylineLayer(
+                      polylines: [
+                        for (final entry in vm.lines.entries)
+                          if (entry.key != vm.selected)
+                            Polyline(
+                              points: entry.value,
+                              strokeWidth: vm.selected == null ? 4 : 3,
+                              color: accent.withValues(alpha: vm.selected == null ? 0.8 : 0.25),
+                            ),
+                      ],
+                    ),
+                    if (selectedPoints != null && selectedPoints.length > 1) ...[
+                      routeLayer(context, selectedPoints),
+                      MarkerLayer(
+                        markers: [
+                          startMarker(context, selectedPoints.first),
+                          flagMarker(context, selectedPoints.last),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+                if (vm.lines.isEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(Spacing.lg),
+                          child: InsetCard(
+                            padding: const EdgeInsets.all(Spacing.md),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.map_outlined, color: context.resolve(AppColors.accent)),
+                                const SizedBox(height: Spacing.xs),
+                                const AppText('No Roads Claimed Yet', style: TextStyles.title3),
+                                const SizedBox(height: Spacing.xs),
+                                const AppText(
+                                  'Every road you ride is painted here. Start a ride from Home.',
+                                  style: TextStyles.subheadline,
+                                  color: AppColors.secondaryLabel,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (vm.lines.isNotEmpty)
+                  Positioned(
+                    top: top + Spacing.sm,
+                    right: Spacing.md,
+                    child: Column(
+                      children: [
+                        CircleIconButton(
+                          icon: vm.showClaimGrid ? Icons.grid_on : Icons.grid_off,
+                          label: 'Toggle 45 m grid',
+                          color: vm.showClaimGrid ? AppColors.accent : AppColors.label,
+                          onPressed: vm.toggleClaimGrid,
+                        ),
+                        if (vm.selected != null) ...[
+                          const SizedBox(height: Spacing.sm),
+                          CircleIconButton(
+                            icon: Icons.fit_screen,
+                            label: 'Show all roads',
+                            onPressed: vm.clearSelection,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (selectedRide != null)
+                  Positioned(
+                    right: Spacing.sm,
+                    bottom: Spacing.sm,
+                    child: InsetCard(
+                      radius: 14,
+                      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          AppText('No Roads Claimed Yet', style: TextStyles.title3),
-                          SizedBox(height: Spacing.xs),
-                          AppText(
-                            'Every road you ride is painted here. Start a ride from Home.',
-                            style: TextStyles.subheadline,
-                            color: AppColors.secondaryLabel,
-                            textAlign: TextAlign.center,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 170),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppText(selectedRide.route, style: TextStyles.footnote, weight: FontWeight.w600, maxLines: 1),
+                                AppText(
+                                  '${formatDistance(selectedRide.distanceKm, units)} ${distanceUnit(units)}'
+                                  ' · ${formatSpeed(selectedRide.averageKmh, units)} ${speedUnit(units)}',
+                                  style: TextStyles.caption2,
+                                  color: AppColors.secondaryLabel,
+                                  tabular: true,
+                                  maxLines: 1,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: Spacing.sm),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: () => _openDetail(context, selectedRide.id),
+                            child: const AppText(
+                              'Details',
+                              style: TextStyles.footnote,
+                              weight: FontWeight.w600,
+                              color: AppColors.accent,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  )
-                : Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      OsmMap(
-                        controller: _map,
-                        options: MapOptions(
-                          initialCameraFit: CameraFit.coordinates(
-                            coordinates: vm.focus,
-                            padding: EdgeInsets.fromLTRB(40, top + 20, 40, 40),
-                            maxZoom: 17,
-                          ),
-                          interactionOptions: const InteractionOptions(
-                            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                          ),
-                          onMapReady: () {
-                            _ready = true;
-                            _fitted = vm.focusRevision;
-                          },
-                        ),
-                        children: [
-                          if (vm.showClaimGrid)
-                            PolygonLayer(
-                              polygons: [
-                                for (final box in vm.claimedCellPolygons)
-                                  Polygon(
-                                    points: box,
-                                    color: accent.withValues(alpha: 0.25),
-                                    borderColor: accent.withValues(alpha: 0.65),
-                                    borderStrokeWidth: 1,
-                                  ),
-                              ],
-                            ),
-                          PolylineLayer(
-                            polylines: [
-                              for (final entry in vm.lines.entries)
-                                if (entry.key != vm.selected)
-                                  Polyline(
-                                    points: entry.value,
-                                    strokeWidth: vm.selected == null ? 4 : 3,
-                                    color: accent.withValues(alpha: vm.selected == null ? 0.8 : 0.25),
-                                  ),
-                            ],
-                          ),
-                          if (selectedPoints != null && selectedPoints.length > 1) ...[
-                            routeLayer(context, selectedPoints),
-                            MarkerLayer(
-                              markers: [
-                                startMarker(context, selectedPoints.first),
-                                flagMarker(context, selectedPoints.last),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                      Positioned(
-                        top: top + Spacing.sm,
-                        right: Spacing.md,
-                        child: Column(
-                          children: [
-                            CircleIconButton(
-                              icon: vm.showClaimGrid ? Icons.grid_on : Icons.grid_off,
-                              label: 'Toggle 45 m grid',
-                              color: vm.showClaimGrid ? AppColors.accent : AppColors.label,
-                              onPressed: vm.toggleClaimGrid,
-                            ),
-                            if (vm.selected != null) ...[
-                              const SizedBox(height: Spacing.sm),
-                              CircleIconButton(
-                                icon: Icons.fit_screen,
-                                label: 'Show all roads',
-                                onPressed: vm.clearSelection,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (selectedRide != null)
-                        Positioned(
-                          right: Spacing.sm,
-                          bottom: Spacing.sm,
-                          child: InsetCard(
-                            radius: 14,
-                            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 170),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      AppText(selectedRide.route, style: TextStyles.footnote, weight: FontWeight.w600, maxLines: 1),
-                                      AppText(
-                                        '${formatDistance(selectedRide.distanceKm, units)} ${distanceUnit(units)}'
-                                        ' · ${formatSpeed(selectedRide.averageKmh, units)} ${speedUnit(units)}',
-                                        style: TextStyles.caption2,
-                                        color: AppColors.secondaryLabel,
-                                        tabular: true,
-                                        maxLines: 1,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: Spacing.sm),
-                                TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: () => _openDetail(context, selectedRide.id),
-                                  child: const AppText(
-                                    'Details',
-                                    style: TextStyles.footnote,
-                                    weight: FontWeight.w600,
-                                    color: AppColors.accent,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(Spacing.md, 18, Spacing.md, 0),

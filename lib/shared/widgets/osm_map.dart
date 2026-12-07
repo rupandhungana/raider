@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../domain/models/app_settings.dart';
+import '../app_scope.dart';
 import '../theme.dart';
 
 /// Kathmandu, where the map opens before the rider's position is known.
@@ -32,40 +34,51 @@ class OsmMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return FlutterMap(
-      mapController: controller,
-      options: options,
-      children: [
-        ColoredBox(color: context.resolve(AppColors.mapLand)),
-        TileLayer(
-          // Keyed so switching appearance drops the old tiles instead of mixing them.
-          key: ValueKey(dark),
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 19,
-          userAgentPackageName: _userAgent,
-          tileBuilder: dark ? darkModeTileBuilder : null,
-        ),
-        ...children,
-        Align(
-          alignment: Alignment.bottomLeft,
-          child: Padding(
-            padding: attributionPadding,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: context.resolve(AppColors.background).withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: AppText(
-                '© OpenStreetMap contributors',
-                style: const TextStyle(fontSize: 9),
-                color: AppColors.secondaryLabel,
+    final settings = AppScope.of(context).settings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final mapAppearance = settings.settings.mapAppearance;
+        final dark = switch (mapAppearance) {
+          MapAppearance.system => Theme.of(context).brightness == Brightness.dark,
+          MapAppearance.light => false,
+          MapAppearance.dark => true,
+        };
+        return FlutterMap(
+          mapController: controller,
+          options: options,
+          children: [
+            ColoredBox(color: context.resolve(AppColors.mapLand)),
+            TileLayer(
+              // Keyed so switching appearance drops the old tiles instead of mixing them.
+              key: ValueKey(dark),
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              maxNativeZoom: 19,
+              userAgentPackageName: _userAgent,
+              tileBuilder: dark ? darkModeTileBuilder : null,
+            ),
+            ...children,
+            Align(
+              alignment: Alignment.bottomLeft,
+              child: Padding(
+                padding: attributionPadding,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: context.resolve(AppColors.background).withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: AppText(
+                    '© OpenStreetMap contributors',
+                    style: const TextStyle(fontSize: 9),
+                    color: AppColors.secondaryLabel,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

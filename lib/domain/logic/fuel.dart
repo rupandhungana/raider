@@ -12,6 +12,24 @@ Map<String, double> fuelEconomy(List<FuelEntry> fuel) {
   };
 }
 
+/// Weighted average fuel economy across valid full-tank intervals.
+double? averageFuelEconomy(List<FuelEntry> fuel) {
+  final byOdometer = [...fuel]..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
+  var distanceKm = 0.0;
+  var litres = 0.0;
+
+  for (var i = 1; i < byOdometer.length; i++) {
+    final previous = byOdometer[i - 1];
+    final current = byOdometer[i];
+    final intervalKm = current.odometerKm - previous.odometerKm;
+    if (intervalKm <= 0 || current.litres <= 0) continue;
+    distanceKm += intervalKm;
+    litres += current.litres;
+  }
+
+  return litres == 0 ? null : distanceKm / litres;
+}
+
 /// Kilometres until [job] is due (negative when overdue), or null if it was never logged.
 double? serviceDueInKm(Garage garage, ServiceJob job, double odometerKm) {
   final last = garage.lastServiceKm[job];

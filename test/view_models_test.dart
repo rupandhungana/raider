@@ -257,7 +257,13 @@ void main() {
     );
     await tester.pump();
     app.motion.send(
-      const MotionSample(gx: 0, gy: -9.8, gz: 0, userAcceleration: 40),
+      MotionSample(
+        timestamp: DateTime.now(),
+        gx: 0,
+        gy: -9.8,
+        gz: 0,
+        userAcceleration: 40,
+      ),
     );
     await tester.pump();
     expect(vm.crashSuspected, isTrue);
@@ -267,6 +273,55 @@ void main() {
     vm.discard();
     vm.dispose();
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('CockpitViewModel publishes live lean at 10 Hz', (tester) async {
+    final app = TestApp(withRides: false);
+    final r = app.repositories;
+    final vm = CockpitViewModel(
+      rides: r.rides,
+      settings: r.settings,
+      sensors: r.sensors,
+      routes: r.routes,
+      places: r.places,
+    );
+    await tester.pump();
+
+    var notifications = 0;
+    vm.addListener(() => notifications++);
+    final t0 = DateTime.now();
+    MotionSample sample(DateTime timestamp, double gx, double gy) =>
+        MotionSample(
+          timestamp: timestamp,
+          gx: gx,
+          gy: gy,
+          gz: 0,
+          userAcceleration: 0,
+        );
+
+    app.motion.send(sample(t0, 0, -9.8));
+    await tester.pump();
+    expect(notifications, 1);
+
+    app.motion.send(
+      sample(t0.add(const Duration(milliseconds: 50)), 9.8 * 0.5, -9.8 * 0.866),
+    );
+    await tester.pump();
+    expect(notifications, 1);
+
+    app.motion.send(
+      sample(
+        t0.add(const Duration(milliseconds: 100)),
+        9.8 * 0.5,
+        -9.8 * 0.866,
+      ),
+    );
+    await tester.pump();
+    expect(notifications, 2);
+    expect(vm.lean, greaterThan(0));
+
+    vm.discard();
+    vm.dispose();
   });
 
   testWidgets(
